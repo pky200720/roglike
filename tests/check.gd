@@ -84,5 +84,43 @@ func run() -> void:
 	room.automatic_test = false
 	await frames(96)
 	check(weapon.get_child_count() == 0,"no stale beads")
+	room.reset_room()
+	weapon.try_fire(player,Vector2.RIGHT)
+	await frames(5)
+	var old_position: Vector2 = weapon.get_child(0).position
+	var remaining: float = weapon.cooldown
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	root.push_input(esc,true)
+	await frames(45)
+	check(paused and weapon.get_child(0).position == old_position and weapon.cooldown == remaining and room.hits==0, "pause freezes projectile and timer")
+	root.push_input(esc,true)
+	await frames(45)
+	check(not paused and room.hits==1 and weapon.shots==1, "resume one hit")
+	check(room.hud.hp_label.text.contains("80") and room.hud.hit_label.text.contains("1 / 5"), "HUD health + hits")
+	room.pause_room()
+	room.pause_screen.restart()
+	check(not paused and room.hits==0 and room.dummy.hp==100,"restart while paused")
+	var cfg = root.get_node("Settings")
+	cfg.path = "res://.godot/test-settings.cfg"
+	room.pause_room()
+	var options = room.pause_screen.options
+	options.open()
+	options.slider.value = 27
+	options.toggle.button_pressed = true
+	options.close()
+	cfg.volume = 0
+	cfg.fullscreen = false
+	cfg.load_values()
+	check(cfg.volume==27 and cfg.fullscreen and paused, "persistent settings and pause")
+	options.open()
+	options.defaults()
+	check(cfg.volume==70 and not cfg.fullscreen, "restore defaults")
+	options.slider.value = 0
+	check(AudioServer.is_bus_mute(0),"mute audio")
+	options.defaults()
+	options.close()
+	room.pause_screen.resume()
 	print("RESULT ",count-failures,"/",count)
 	quit(1 if failures else 0)

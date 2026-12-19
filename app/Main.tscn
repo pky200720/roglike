@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://dev/TestRoom.tscn" id="room"]
+[ext_resource type="Script" path="res://app/main.gd" id="main"]
 
-[node name="Main" type="Node"]
-
-[node name="TestRoom" parent="." instance=ExtResource("room")]
+[node name="Main" type="Node2D"]
+script = ExtResource("main")
