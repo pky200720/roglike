@@ -1,17 +1,17 @@
 # 甩手掌柜
 
-**M0 初试版 · Windows x64 · Godot 4.8 标准版 · GDScript**
+**M1 三波实战 · Windows x64 · Godot 4.8 标准版 · GDScript**
 
-![月下当铺标题画面](docs/menu.png)
+![第三波实战中的飞符预警](docs/m1-mixed.png)
 
-掌柜夜半开铺，先拿一把算盘进院试武。用鼠标指向右边的圆靶，按住左键，看金色算珠击中木桩、变成青色，再回到掌柜手里。第五次命中后木桩消失，按 R 就能再练一次。
+掌柜夜半开铺，拿一把算盘迎战三波敌人。橙色脚夫近身蓄力，紫色引路幡锁定后发射飞符。躲开红圈和直线，手动击破全部 12 名敌人。
 
-当前版本是一间练习房。敌群、闪避、四级自动攻击、词条和典当系统安排在后续阶段。
+想先熟悉射程，可选择「木桩练习」。四级自动攻击、词条和典当安排在后续阶段。
 
 ## 如何运行
 
 1. 用 [Godot 4.8 标准版](https://godotengine.org/download/archive/4.8-stable/) 导入仓库根目录的 `project.godot`，等待资源完成导入。无需安装插件或 .NET。
-2. 按 **F5**，选择「入院练习」。直接测试时打开 `dev/TestRoom.tscn` 按 **F6**。
+2. 按 **F5**，选择「三波实战」或「木桩练习」。直接测试时打开 `rooms/Battle.tscn` 或 `dev/TestRoom.tscn` 按 **F6**。
 3. 使用 Windows 默认中文字体，建议从 1280 × 720 或 1920 × 1080 开始。设置保存在 `user://settings.cfg`，首次打开音量为 70%，使用窗口模式。
 
 | 操作 | 效果 |
@@ -19,10 +19,13 @@
 | WASD | 八向移动，斜向等速 |
 | 鼠标移动、按住左键 | 瞄准、每 0.5 秒发射一颗算珠 |
 | 右键 | 提前召回所有在场算珠 |
-| R 或「重置」 | 回到中央，清除旧弹，恢复木桩与计数 |
+| 空格 | 沿移动方向闪避 96 像素，无方向时朝瞄准方向闪避 |
+| R | 从第一波重开，练习模式下重置木桩 |
 | Esc 或「暂停」 | 暂停、继续、重开、设置或返回标题 |
 
-![第五次命中后的实机画面](docs/victory.png)
+手柄按 Xbox 布局标注。左摇杆移动，右摇杆瞄准并射击，B 闪避，RB 归珠，Y 重开，Start 暂停，A 确认。设置里可通过「打击特效」切换为精简显示。
+
+![算珠命中的实机画面](docs/m1-hit.png)
 
 ## 复现检查
 
@@ -30,9 +33,11 @@
 
 ```powershell
 .\tests\run_checks.ps1 -Godot 'C:\Godot\Godot_v4.8-stable_win64_console.exe'
-.\tests\run_checks.ps1 -Graphics -Export
+.\tests\run_checks.ps1 -Graphics -StressAudit -Export
 ```
 
-第一条命令导入资源，执行 37 项核心检查、18 项交互检查、一次跨进程配置写入和一次重新读取。第二条附加图形流程和 Windows 发行包导出，需要安装同版 Windows x64 模板。图形测试截图位于 `reports/`，可执行文件和引擎许可位于 `build/`。分发时需保留 `GODOT-NOTICES.txt`。
+第一条命令执行 55 项练习房与菜单检查、90 项 M1 战斗和输入检查，并用独立进程写入与重读配置。第二条附加图形回归、两组弹幕伤害与队列检查、Windows 导出。导出需要同版 Windows x64 模板。截图写入 `reports/`，可执行文件和引擎许可写入 `build/`。分发时需保留 `GODOT-NOTICES.txt`。
 
-[开发步骤和逐项验证](docs/DEVELOPMENT.md) · [性能记录与复测方法](docs/PERFORMANCE.md) · [12 轮采样汇总](docs/benchmark.csv)
+[M1 开发记录](docs/M1.md) · [M1 性能报告](docs/M1-PERFORMANCE.md) · [A 组数据](docs/m1-a.csv) · [B、C 组数据](docs/m1-benchmark.csv)
+
+[M0 开发记录](docs/DEVELOPMENT.md) · [M0 性能基线](docs/PERFORMANCE.md)
