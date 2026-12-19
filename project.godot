@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="甩手掌柜"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://app/Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -18,21 +18,25 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 
 [input]
+ui_accept={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":4194309), Object(InputEventKey,"keycode":4194310), Object(InputEventKey,"keycode":32), Object(InputEventJoypadButton,"button_index":0)]
+}
 move_left={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":65)]
+"events": [Object(InputEventKey,"physical_keycode":65), Object(InputEventJoypadMotion,"axis":0,"axis_value":-1.0)]
 }
 move_right={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":68)]
+"events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventJoypadMotion,"axis":0,"axis_value":1.0)]
 }
 move_up={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":87)]
+"events": [Object(InputEventKey,"physical_keycode":87), Object(InputEventJoypadMotion,"axis":1,"axis_value":-1.0)]
 }
 move_down={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":83)]
+"events": [Object(InputEventKey,"physical_keycode":83), Object(InputEventJoypadMotion,"axis":1,"axis_value":1.0)]
 }
 attack={
 "deadzone": 0.5,
@@ -40,19 +44,36 @@ attack={
 }
 dash={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":32)]
+"events": [Object(InputEventKey,"physical_keycode":32), Object(InputEventJoypadButton,"button_index":1)]
 }
 pause={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":4194305)]
+"events": [Object(InputEventKey,"physical_keycode":4194305), Object(InputEventJoypadButton,"button_index":6)]
 }
 reset_room={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":82)]
+"events": [Object(InputEventKey,"physical_keycode":82), Object(InputEventJoypadButton,"button_index":3)]
 }
 recall={
 "deadzone": 0.5,
-"events": [Object(InputEventMouseButton,"button_index":2)]
+"events": [Object(InputEventMouseButton,"button_index":2), Object(InputEventJoypadButton,"button_index":10)]
+}
+
+aim_left={
+"deadzone": 0.28,
+"events": [Object(InputEventJoypadMotion,"axis":2,"axis_value":-1.0)]
+}
+aim_right={
+"deadzone": 0.28,
+"events": [Object(InputEventJoypadMotion,"axis":2,"axis_value":1.0)]
+}
+aim_up={
+"deadzone": 0.28,
+"events": [Object(InputEventJoypadMotion,"axis":3,"axis_value":-1.0)]
+}
+aim_down={
+"deadzone": 0.28,
+"events": [Object(InputEventJoypadMotion,"axis":3,"axis_value":1.0)]
 }
 
 [rendering]

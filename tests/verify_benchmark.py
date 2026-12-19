@@ -17,12 +17,24 @@ def read_round(directory, name):
         raw.byteswap()
     assert len(raw) == meta["samples"] and meta["name"] == name
     assert 60_000_000 <= sum(raw) == meta["elapsed_us"] < 61_000_000
-    assert meta["resolution"] == "(1920, 1080)" and not meta["hits"]
+    assert meta["resolution"] == "(1920, 1080)"
     assert meta["vsync"] == int(name.startswith("default"))
-    if "_fire_" in name:
+    if "_b_" in name or "_c_" in name:
+        extreme = "_c_" in name
+        goal = 240 if extreme else 80
+        assert meta["enemies"] == (60 if extreme else 24)
+        assert abs(meta["casts"] - (400 if extreme else 120)) <= 1, (name, meta["casts"])
+        assert meta["low"] >= goal-15 and goal <= meta["peak_beads"] <= goal+30
+        assert meta["hits"] > 0 and meta["pending"] <= 6
+        if extreme:
+            assert min(meta[k] for k in ("echoes", "splits", "blasts")) > 0
+        else:
+            assert not any(meta[k] for k in ("echoes", "splits", "blasts"))
+    elif "_fire_" in name:
+        assert not meta["hits"]
         assert 119 <= meta["casts"] <= 121 and 1 <= meta["peak_beads"] <= 3
     else:
-        assert not meta["casts"] and not meta["peak_beads"]
+        assert not meta["casts"] and not meta["peak_beads"] and not meta["hits"]
     ordered = sorted(raw)
     for p in [50, 95, 99]:
         expect = ordered[ceil(len(raw)*p/100)-1] / 1000
@@ -50,10 +62,13 @@ def main():
     parser.add_argument("--process-csv", type=Path)
     parser.add_argument("--threads", type=int, default=12)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--stress", action="store_true")
     args = parser.parse_args()
+    modes = ["free_b","free_c","default_b","default_c"] if args.stress else [
+        "free_idle", "free_fire", "default_idle", "default_fire"]
     rounds = []
     for i in range(3):
-        for mode in ["free_idle", "free_fire", "default_idle", "default_fire"]:
+        for mode in modes:
             row = read_round(args.directory, f"{mode}_{i+1}")
             # Skip round boundaries, including load time and warm-up.
             if args.process_csv:
@@ -62,11 +77,25 @@ def main():
             rounds.append(row)
             print(row["name"], row["fps"], row["p95"], row["p99"], row["over_33"])
     print("Samples:", sum(row["samples"] for row in rounds))
+    failures = []
+    for mode in modes:
+        results = [row for row in rounds if row["name"].startswith(mode + "_")]
+        p95 = max(row["p95"] for row in results)
+        p99 = max(row["p99"] for row in results)
+        longest = max(row["max"] for row in results)
+        over = sum(row["over_33"] for row in results)
+        print(f"{mode}: worst P95={p95} P99={p99} longest={longest} ms, over 33.33 ms={over}")
+        if args.stress:
+            limits = (20, 33.33) if mode.endswith("_c") else (16.67, 25)
+            if p95 > limits[0] or p99 > limits[1]:
+                failures.append(f"{mode}: expected P95 <= {limits[0]} and P99 <= {limits[1]} ms")
     if args.output:
         with args.output.open("w", encoding="utf8", newline="") as target:
             writer = csv.DictWriter(target, fieldnames=rounds[0], lineterminator="\n")
             writer.writeheader()
             writer.writerows(rounds)
+    if failures:
+        raise SystemExit("\n".join(failures))
 
 
 if __name__ == "__main__":

@@ -2,20 +2,74 @@ extends CharacterBody2D
 
 const SPEED := 240.0
 const HAND := Vector2(0, -30)
+signal injured(amount: int)
+signal dashed(from: Vector2, direction: Vector2)
+const DASH_TIME := 0.16
+const DASH_SPEED := 96.0 / DASH_TIME
+const DASH_COOLDOWN := 0.80
+const DASH_SAFE := 0.12
+const HIT_SAFE := 0.35
+const MAX_HP := 100
+var hp := MAX_HP
+var protected_time := 0.0
+var dash_left := 0.0
+var recharge := 0.0
+var dash_direction := Vector2.ZERO
+var dash_requested := false
+var stick := Vector2.ZERO
 var aim := Vector2.RIGHT
+var active := true
 var stride := 0.0
 var facing := 1.0
 var benchmark := OS.get_cmdline_user_args().has("--bench")
 
+func reset() -> void:
+	hp = MAX_HP
+	dash_left = 0
+	recharge = 0
+	protected_time = 0
+	dash_requested = false
+	velocity = Vector2.ZERO
+	position = Vector2(640,360)
+	active = true
+	stick = Vector2.ZERO
+	queue_redraw()
+
+func hurt(amount: int) -> bool:
+	if not active or amount <= 0 or hp <= 0 or protected_time > 0.00001:
+		return false
+	hp = maxi(0,hp-amount)
+	protected_time = maxf(protected_time,HIT_SAFE)
+	injured.emit(amount)
+	return true
+
 func _physics_process(delta: float) -> void:
+	if not active:
+		return
+	recharge = maxf(0,recharge-delta)
+	protected_time = maxf(0,protected_time-delta)
+	stick = Vector2.ZERO if benchmark else Input.get_vector("aim_left","aim_right","aim_up","aim_down")
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = Vector2.ZERO if benchmark else direction * SPEED
-	move_and_slide()
-	var cursor := get_global_mouse_position() - global_position - HAND
+	var cursor := get_viewport().get_mouse_position() - global_position - HAND
 	if benchmark:
 		aim = Vector2.LEFT
+	elif not stick.is_zero_approx():
+		aim = stick.normalized()
 	elif cursor.length_squared() > 1:
 		aim = cursor.normalized()
+	if dash_requested and recharge <= 0.00001 and not benchmark:
+		dash_direction = aim if direction.is_zero_approx() else direction.normalized()
+		dash_left = DASH_TIME
+		protected_time = maxf(protected_time,DASH_SAFE)
+		recharge = DASH_COOLDOWN
+		dashed.emit(position,dash_direction)
+	dash_requested = false
+	velocity = Vector2.ZERO if benchmark else direction * SPEED
+	if dash_left > 0.00001:
+		var slice := minf(delta,dash_left)
+		velocity = dash_direction * DASH_SPEED * slice / delta
+		dash_left -= slice
+	move_and_slide()
 	if absf(aim.x) > 0.05:
 		facing = signf(aim.x)
 	stride = stride + delta * 15.0 if velocity.length_squared() > 1 else 0.0
@@ -26,6 +80,9 @@ func _draw() -> void:
 	var silk := Color("f1e5c7")
 	var red := Color("da4e35")
 	var step := sin(stride) * 4
+	if protected_time > 0:
+		var tint := Color("a7ffee") if dash_left > 0 else Color("ffc0a1")
+		draw_arc(HAND,35,0,TAU,24,tint,2,true)
 	draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.35))
 	draw_circle(Vector2.ZERO, 25, Color("091b21a0"))
 	draw_arc(Vector2.ZERO, 22, 0, TAU, 40, Color("83d8cb"), 2, true)

@@ -3,6 +3,7 @@ extends Node
 const DEFAULT_VOLUME := 70
 var volume := DEFAULT_VOLUME
 var fullscreen := false
+var effects := true
 var path := "user://settings.cfg"
 var testing := false
 
@@ -22,6 +23,8 @@ func load_values() -> void:
 	var f = config.get_value("display","fullscreen",false)
 	volume = clampi(v,0,100) if v is int else DEFAULT_VOLUME
 	fullscreen = f if f is bool else false
+	var e = config.get_value("display","effects",true)
+	effects = e if e is bool else true
 
 func apply() -> void:
 	AudioServer.set_bus_mute(0,volume == 0)
@@ -36,4 +39,5 @@ func save_values() -> Error:
 	var config := ConfigFile.new()
 	config.set_value("audio","volume",volume)
 	config.set_value("display","fullscreen",fullscreen)
+	config.set_value("display","effects",effects)
 	return config.save(path)

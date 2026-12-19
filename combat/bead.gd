@@ -23,7 +23,9 @@ func _contact(body: Node2D) -> void:
 	if returning or is_queued_for_deletion():
 		return
 	returning = true
-	if body.has_method("receive_hit"):
+	if body.has_method("receive_bead"):
+		body.receive_bead(damage,cast_id,direction)
+	elif body.has_method("receive_hit"):
 		body.receive_hit(damage, cast_id)
 
 func _physics_process(delta: float) -> void:

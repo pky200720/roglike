@@ -1,6 +1,7 @@
 param(
     [string]$Godot = (Join-Path $PSScriptRoot '..\..\Godot_4.8\Godot_v4.8-stable_win64_console.exe'),
     [switch]$Graphics,
+    [switch]$StressAudit,
     [switch]$Export
 )
 
@@ -21,11 +22,16 @@ function Invoke-GodotCheck {
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
     Invoke-GodotCheck -Arguments @('--headless','--import')
-    $base = @('--headless','--fixed-fps','60','--quit-after','5000','--script')
+    $base = @('--headless','--fixed-fps','60','--quit-after','18000','--script')
     Invoke-GodotCheck -Arguments ($base + @('res://tests/check.gd','--','--check')) -Expected 'RESULT 37/37'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/flow.gd','--','--check')) -Expected 'FLOW 18/18'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m1.gd','--','--check')) -Expected 'M1 50/50'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m1_flow.gd','--','--check')) -Expected 'M1_FLOW 40/40'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/restart.gd','--','--check','--write')) -Expected 'WRITE true'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/restart.gd','--','--check')) -Expected 'RESTART true'
+    if ($StressAudit) {
+        Invoke-GodotCheck -Arguments ($base + @('res://tests/m1_stress.gd','--','--check','--bench','--stress','--quick')) -Expected 'STRESS_AUDIT true'
+    }
     if ($Graphics) {
         Invoke-GodotCheck -Arguments @('--max-fps','60','--quit-after','1000','--script','res://tests/visual.gd','--','--check') -Expected 'BACK Main paused=false'
     }

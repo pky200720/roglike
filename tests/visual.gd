@@ -61,4 +61,38 @@ func test() -> void:
 	await scene_changed
 	print("BACK ",current_scene.name," paused=",paused)
 	failed = failed or current_scene.name != "Main" or paused
+	current_scene.battle()
+	await scene_changed
+	room = current_scene
+	for i in 13:
+		await physics_frame
+	await capture("m1-start")
+	room.weapon.try_fire(room.player,Vector2.RIGHT)
+	for i in 22:
+		await physics_frame
+	await capture("m1-hit")
+	for i in 146:
+		await physics_frame
+	await capture("m1-melee")
+	room.reset_room()
+	room.fight.clean()
+	room.fight.wave = 2
+	room.fight._start_wave()
+	for i in 83:
+		await physics_frame
+	await capture("m1-mixed")
+	room.player.hurt(100)
+	for i in 4:
+		await physics_frame
+	await capture("m1-lost")
+	failed = failed or not room.hud.end_screen.visible
+	room.reset_room()
+	room.fight.end(true)
+	await capture("m1-end")
+	room.pause_screen.back()
+	await scene_changed
+	# Allow the final hit sound to finish before shutting down the audio server.
+	for i in 16:
+		await process_frame
+	print("BATTLE VISUAL ",not failed)
 	quit(1 if failed else 0)

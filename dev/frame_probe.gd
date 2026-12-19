@@ -14,15 +14,22 @@ var quick := OS.get_cmdline_user_args().has("--quick")
 var folder := "user://bench/"
 var default_vsync: int
 var first_cast := 0
+var stress
+var low := CAP
+var stress_names := ["free_b","free_c","default_b","default_c"]
 @onready var room := get_parent()
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	default_vsync = DisplayServer.window_get_vsync_mode()
+	if room.combat_mode:
+		stress = preload("res://dev/stress.gd").new()
+		add_child(stress)
+		folder = "user://m1_stress/"
 	if quick:
 		warmup = 500_000
 		duration = 2_000_000
-		folder = "user://quick/"
+		folder = "user://m1_quick/" if stress else "user://quick/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	intervals.resize(CAP)
 	print("REPORT ",ProjectSettings.globalize_path(folder))
@@ -31,7 +38,11 @@ func _ready() -> void:
 func _start_round() -> void:
 	seed(418)
 	room.reset_room()
-	room.automatic_test = cycle%2 == 1
+	low = CAP
+	if stress:
+		stress.configure(room,cycle%2==1)
+	else:
+		room.automatic_test = cycle%2 == 1
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if cycle%4<2 else default_vsync)
 	frames = 0
@@ -54,13 +65,15 @@ func _process(_delta: float) -> void:
 		intervals[frames] = now-previous
 		frames += 1
 	previous = now
-	peak = maxi(peak,room.weapon.get_child_count())
+	var count: int = stress.count() if stress else room.weapon.get_child_count()
+	peak = maxi(peak,count)
+	low = mini(low,count)
 	if now-begin >= duration:
 		_finish(now-begin)
 
 func _finish(elapsed: int) -> void:
 	var samples := intervals.slice(0,frames)
-	var key: String = MODES[cycle%4] + "_" + str(1+floori(cycle/4.0))
+	var key: String = (stress_names if stress else MODES)[cycle%4] + "_" + str(1+floori(cycle/4.0))
 	var raw := FileAccess.open(folder+key+".bin",FileAccess.WRITE)
 	if not raw:
 		get_tree().quit(3)
@@ -75,6 +88,9 @@ func _finish(elapsed: int) -> void:
 		"peak_beads":peak,"casts":room.weapon.shots-first_cast,"hits":room.hits,
 		"nodes":get_tree().get_node_count(),"vsync":DisplayServer.window_get_vsync_mode(),
 		"resolution":str(DisplayServer.window_get_size()),"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)}
+	if stress:
+		summary.merge({"enemies":room.fight.living,"low":low,"echoes":stress.echoes,
+			"splits":stress.splits,"blasts":stress.queries,"pending":stress.pending.size()})
 	var file := FileAccess.open(folder+key+".json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(summary))
 	file.close()

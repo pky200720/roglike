@@ -14,10 +14,11 @@ func run() -> void:
 	if args.has("--write"):
 		prefs.volume = 39
 		prefs.fullscreen = true
+		prefs.effects = false
 		ok = prefs.save_values() == OK
 		print("WRITE ",ok)
 	else:
 		prefs.load_values()
-		ok = prefs.volume == 39 and prefs.fullscreen
+		ok = prefs.volume == 39 and prefs.fullscreen and not prefs.effects
 		print("RESTART ",ok)
 	quit(0 if ok else 1)

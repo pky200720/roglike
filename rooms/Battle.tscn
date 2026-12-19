@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://dev/TestRoom.tscn" id="base"]
+
+[node name="Battle" instance=ExtResource("base")]
+combat_mode = true
