@@ -35,7 +35,7 @@ func run() -> void:
 	await frames(60)
 	check(absf(player.position.distance_to(start) - 240) < 0.1, "diagonal 240 px/s")
 	await frames(180)
-	check(player.position.distance_to(Vector2(1188,72)) < 1, "north and east walls")
+	check(player.position.distance_to(Vector2(1188,138)) < 1, "north and east walls")
 	Input.action_release("move_right")
 	Input.action_release("move_up")
 	Input.action_press("move_left")

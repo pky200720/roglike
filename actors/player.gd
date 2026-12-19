@@ -5,13 +5,16 @@ const HAND := Vector2(0, -30)
 var aim := Vector2.RIGHT
 var stride := 0.0
 var facing := 1.0
+var benchmark := OS.get_cmdline_user_args().has("--bench")
 
 func _physics_process(delta: float) -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = direction * SPEED
+	velocity = Vector2.ZERO if benchmark else direction * SPEED
 	move_and_slide()
 	var cursor := get_global_mouse_position() - global_position - HAND
-	if cursor.length_squared() > 1:
+	if benchmark:
+		aim = Vector2.LEFT
+	elif cursor.length_squared() > 1:
 		aim = cursor.normalized()
 	if absf(aim.x) > 0.05:
 		facing = signf(aim.x)
@@ -45,7 +48,9 @@ func _draw() -> void:
 	draw_line(Vector2(-27,-57),Vector2(-3,-75),Color("f0c981"),2)
 	draw_line(Vector2(-3,-75),Vector2(27,-57),Color("ce9356"),2)
 	draw_line(Vector2(-21,-59),Vector2(17,-59),red,3)
-	draw_set_transform(HAND + aim * 35, aim.angle() + PI/2)
+	# Keep the abacus clear of the hat when aiming up.
+	var reach := 35.0 + 27.0 * maxf(-aim.y,0)
+	draw_set_transform(HAND + aim * reach, aim.angle() + PI/2)
 	draw_rect(Rect2(-15,-9,30,18),ink)
 	draw_rect(Rect2(-15,-9,30,18),Color("efb45f"),false,2)
 	for x in [-10,-5,0,5,10]:

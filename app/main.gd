@@ -6,6 +6,7 @@ var options := Options.new()
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--bench"):
+		add_child(options)
 		start.call_deferred()
 		return
 	var menu := CanvasLayer.new()

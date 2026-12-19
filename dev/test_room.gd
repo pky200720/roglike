@@ -20,6 +20,8 @@ func _ready() -> void:
 	add_child(pause_screen)
 	weapon.cast.connect(func(_id: int): sounds.play_tone(410))
 	get_window().focus_exited.connect(_lost_focus)
+	if benchmark:
+		add_child(preload("res://dev/frame_probe.gd").new())
 
 func _lost_focus() -> void:
 	held = false
@@ -27,12 +29,18 @@ func _lost_focus() -> void:
 		pause_room()
 
 func pause_room() -> void:
+	if benchmark:
+		return
 	pause_screen.open()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if benchmark:
+		return
 	if event.is_action_pressed("attack"):
 		held = true
-		weapon.try_fire(player, player.aim)
+		var heading: Vector2 = player.global_position + player.HAND
+		heading = heading.direction_to(get_global_mouse_position())
+		weapon.try_fire(player, heading if not heading.is_zero_approx() else player.aim)
 	if event.is_action_pressed("recall"):
 		weapon.recall()
 	if event.is_action_pressed("reset_room"):
