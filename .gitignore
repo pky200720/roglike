@@ -1,0 +1,11 @@
+.godot/
+*.tmp
+*.log
+*.pck
+*.exe
+*.zip
+build/
+reports/
+export_credentials.cfg
+.DS_Store
+Thumbs.db

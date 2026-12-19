@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://actors/Player.tscn" id="player"]
+[ext_resource type="Script" path="res://rooms/courtyard.gd" id="yard"]
+
+[sub_resource type="RectangleShape2D" id="Long"]
+size = Vector2(1280, 60)
+
+[sub_resource type="RectangleShape2D" id="Short"]
+size = Vector2(80, 720)
+
+[node name="TestRoom" type="Node2D"]
+process_mode = 1
+
+[node name="Courtyard" type="Node2D" parent="."]
+script = ExtResource("yard")
+
+[node name="Walls" type="StaticBody2D" parent="."]
+
+[node name="North" type="CollisionShape2D" parent="Walls"]
+position = Vector2(640, 30)
+shape = SubResource("Long")
+
+[node name="South" type="CollisionShape2D" parent="Walls"]
+position = Vector2(640, 690)
+shape = SubResource("Long")
+
+[node name="West" type="CollisionShape2D" parent="Walls"]
+position = Vector2(40, 360)
+shape = SubResource("Short")
+
+[node name="East" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1240, 360)
+shape = SubResource("Short")
+
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector2(640, 360)

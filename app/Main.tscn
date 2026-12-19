@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://dev/TestRoom.tscn" id="room"]
+
+[node name="Main" type="Node"]
+
+[node name="TestRoom" parent="." instance=ExtResource("room")]
