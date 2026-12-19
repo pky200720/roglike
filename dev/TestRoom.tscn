@@ -2,6 +2,9 @@
 
 [ext_resource type="PackedScene" path="res://actors/Player.tscn" id="player"]
 [ext_resource type="Script" path="res://rooms/courtyard.gd" id="yard"]
+[ext_resource type="PackedScene" path="res://actors/Dummy.tscn" id="dummy"]
+[ext_resource type="Script" path="res://combat/weapon.gd" id="weapon"]
+[ext_resource type="Script" path="res://dev/test_room.gd" id="room"]
 
 [sub_resource type="RectangleShape2D" id="Long"]
 size = Vector2(1280, 60)
@@ -11,6 +14,7 @@ size = Vector2(80, 720)
 
 [node name="TestRoom" type="Node2D"]
 process_mode = 1
+script = ExtResource("room")
 
 [node name="Courtyard" type="Node2D" parent="."]
 script = ExtResource("yard")
@@ -35,3 +39,9 @@ shape = SubResource("Short")
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2(640, 360)
+
+[node name="Dummy" parent="." instance=ExtResource("dummy")]
+position = Vector2(880, 360)
+
+[node name="Weapon" type="Node2D" parent="."]
+script = ExtResource("weapon")
