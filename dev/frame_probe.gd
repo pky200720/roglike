@@ -15,6 +15,8 @@ var folder := "user://bench/"
 var default_vsync: int
 var first_cast := 0
 var stress
+var m2 := OS.get_cmdline_user_args().has("--m2")
+var paired := OS.get_cmdline_user_args().has("--paired")
 var low := CAP
 var stress_names := ["free_b","free_c","default_b","default_c"]
 @onready var room := get_parent()
@@ -23,13 +25,17 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	default_vsync = DisplayServer.window_get_vsync_mode()
 	if room.combat_mode:
-		stress = preload("res://dev/stress.gd").new()
+		stress = preload("res://dev/m2_load.gd").new() if m2 else preload("res://dev/stress.gd").new()
 		add_child(stress)
 		folder = "user://m1_stress/"
 	if quick:
 		warmup = 500_000
 		duration = 2_000_000
 		folder = "user://m1_quick/" if stress else "user://quick/"
+	if m2:
+		folder = "user://m2_" + ("paired" if paired else "stress") + ("_quick/" if quick else "/")
+		if paired:
+			stress_names = ["free_off","free_on","default_off","default_on"]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	intervals.resize(CAP)
 	print("REPORT ",ProjectSettings.globalize_path(folder))
@@ -37,7 +43,8 @@ func _ready() -> void:
 
 func _start_round() -> void:
 	seed(418)
-	room.reset_room()
+	if not m2:
+		room.reset_room()
 	low = CAP
 	if stress:
 		stress.configure(room,cycle%2==1)
@@ -91,6 +98,10 @@ func _finish(elapsed: int) -> void:
 	if stress:
 		summary.merge({"enemies":room.fight.living,"low":low,"echoes":stress.echoes,
 			"splits":stress.splits,"blasts":stress.queries,"pending":stress.pending.size()})
+	if m2:
+		var w = room.weapon
+		summary.merge({"festivals":w.festivals,"queue_peak":w.queue_peak,
+			"oldest":w.oldest,"overdue":w.overdue,"denied":w.denied,"spawned":w.emitted})
 	var file := FileAccess.open(folder+key+".json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(summary))
 	file.close()

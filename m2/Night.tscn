@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://dev/TestRoom.tscn" id="1"]
+[ext_resource type="Script" path="res://m2/night.gd" id="2"]
+[ext_resource type="Script" path="res://m2/arsenal.gd" id="3"]
+
+[node name="Night" instance=ExtResource("1")]
+script = ExtResource("2")
+combat_mode = true
+
+[node name="Weapon" parent="." index="7"]
+script = ExtResource("3")

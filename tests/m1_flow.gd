@@ -59,7 +59,7 @@ func run() -> void:
 	await ticks(3)
 	var nodes := get_node_count()
 	var listeners := root.focus_exited.get_connections().size()
-	click_at(Vector2(310,371))
+	click_at(Vector2(310,415))
 	await ticks(6)
 	expect(current_scene.name=="Battle","M1 title button opens combat")
 	var room = current_scene
@@ -160,6 +160,8 @@ func run() -> void:
 
 func controller_round() -> void:
 	# Only touch the action map. Let the player, weapon, collisions and waves run.
+	joy_press(JOY_BUTTON_DPAD_DOWN)
+	await ticks(3)
 	for code in [JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_UP]:
 		for down in [true,false]:
 			var button := InputEventJoypadButton.new()

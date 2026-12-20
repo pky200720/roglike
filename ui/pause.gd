@@ -24,7 +24,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
-		if room.combat_mode and room.fight.finished():
+		if room.has_method("leave_choice") and room.game.phase!="fight":
+			room.leave_choice()
+		elif room.combat_mode and room.fight.finished():
 			back()
 		elif options.visible:
 			options.close()

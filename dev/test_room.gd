@@ -2,7 +2,7 @@ extends Node2D
 
 @export var combat_mode := false
 var fight
-var fx := preload("res://combat/impact.gd").new()
+@onready var fx := preload("res://combat/impact.gd").new()
 @onready var prefs := get_node("/root/Settings")
 @onready var player := $Player
 @onready var dummy := $Dummy
@@ -14,7 +14,7 @@ var held := false
 var automatic_test := false
 var benchmark := OS.get_cmdline_user_args().has("--bench")
 var hud
-var pause_screen := preload("res://ui/pause.gd").new()
+@onready var pause_screen := preload("res://ui/pause.gd").new()
 @onready var sounds := get_node("/root/Sounds")
 
 func _ready() -> void:

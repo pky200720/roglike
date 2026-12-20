@@ -3,6 +3,11 @@ extends CharacterBody2D
 const SPEED := 240.0
 const HAND := Vector2(0, -30)
 signal injured(amount: int)
+signal ward_broken
+var loadout
+var tea := false
+var rest_time := 0.0
+var auto_heading := Vector2.ZERO
 signal dashed(from: Vector2, direction: Vector2)
 const DASH_TIME := 0.16
 const DASH_SPEED := 96.0 / DASH_TIME
@@ -23,7 +28,13 @@ var stride := 0.0
 var facing := 1.0
 var benchmark := OS.get_cmdline_user_args().has("--bench")
 
+func interrupt_tea() -> void:
+	rest_time = 0.0
+	tea = false
+
 func reset() -> void:
+	interrupt_tea()
+	auto_heading = Vector2.ZERO
 	hp = MAX_HP
 	dash_left = 0
 	recharge = 0
@@ -38,6 +49,11 @@ func reset() -> void:
 func hurt(amount: int) -> bool:
 	if not active or amount <= 0 or hp <= 0 or protected_time > 0.00001:
 		return false
+	if loadout:
+		var before: int = loadout.shield
+		amount = loadout.absorb(amount)
+		if before>0 and loadout.shield==0:
+			ward_broken.emit()
 	hp = maxi(0,hp-amount)
 	protected_time = maxf(protected_time,HIT_SAFE)
 	injured.emit(amount)
@@ -50,11 +66,22 @@ func _physics_process(delta: float) -> void:
 	protected_time = maxf(0,protected_time-delta)
 	stick = Vector2.ZERO if benchmark else Input.get_vector("aim_left","aim_right","aim_up","aim_down")
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if loadout:
+		if loadout.deal=="legs":
+			direction = Vector2.ZERO
+			dash_requested = false
+		if not direction.is_zero_approx() or dash_left>0 or (dash_requested and recharge<=0.00001):
+			interrupt_tea()
+		else:
+			rest_time += delta
+			tea = rest_time>=2.99999
 	var cursor := get_viewport().get_mouse_position() - global_position - HAND
 	if benchmark:
 		aim = Vector2.LEFT
 	elif not stick.is_zero_approx():
 		aim = stick.normalized()
+	elif not auto_heading.is_zero_approx():
+		aim = auto_heading
 	elif cursor.length_squared() > 1:
 		aim = cursor.normalized()
 	if dash_requested and recharge <= 0.00001 and not benchmark:
@@ -80,6 +107,11 @@ func _draw() -> void:
 	var silk := Color("f1e5c7")
 	var red := Color("da4e35")
 	var step := sin(stride) * 4
+	if tea:
+		draw_rect(Rect2(-20,-14,40,10),Color("985737"))
+		draw_rect(Rect2(11,-46,11,9),silk)
+		draw_line(Vector2(12,-48),Vector2(21,-48),Color("b1e6e0"),2)
+		draw_arc(Vector2(24,-56),6,PI*0.6,PI*1.25,8,Color("b1e6e0"),1.8)
 	if protected_time > 0:
 		var tint := Color("a7ffee") if dash_left > 0 else Color("ffc0a1")
 		draw_arc(HAND,35,0,TAU,24,tint,2,true)

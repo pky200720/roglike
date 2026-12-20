@@ -88,8 +88,8 @@ func _draw() -> void:
 			draw_line(spot,spot+Vector2(rng.randf_range(6,38),0),Color("ed792339"),rng.randf_range(1,3))
 	for i in 112:
 		draw_rect(Rect2(i*6,0,6,720),Color(INK,clampf((111-i)/43.0,0,1)))
-	draw_line(Vector2(134,337),Vector2(521,337),Color("ab8754"),1)
-	draw_rect(Rect2(320,330,14,14),RED)
+	draw_line(Vector2(134,313),Vector2(521,313),Color("ab8754"),1)
+	draw_rect(Rect2(320,306,14,14),RED)
 	for i in 130:
 		var drop := Vector2(rng.randf_range(430,1280),rng.randf_range(0,720))
 		draw_line(drop,drop+Vector2(-5,24),Color("c0eddf2c"),1,true)

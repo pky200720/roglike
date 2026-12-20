@@ -1,5 +1,5 @@
 # Run the exported game with a fixed 1080p workload. No administrator privileges needed.
-param([switch]$Quick, [switch]$Stress)
+param([switch]$Quick, [switch]$Stress, [switch]$Prototype, [switch]$Paired)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -8,11 +8,15 @@ $folder = Join-Path $root 'reports'
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
 $label = if ($Quick) { 'quick' } else { 'baseline' }
 if ($Stress) { $label = "m1-$label" }
+if ($Prototype) { $label = "m2-$label" }
+if ($Paired) { $label = "paired-$label" }
 $stats = Join-Path $folder "$label-process.csv"
 $logPath = Join-Path $folder "$label.log"
 $launch = '--resolution 1920x1080 --audio-driver Dummy --log-file "' + $logPath + '" -- --bench'
 if ($Quick) { $launch += ' --quick' }
 if ($Stress) { $launch += ' --stress' }
+if ($Prototype -or $Paired) { $launch += ' --m2' }
+if ($Paired) { $launch += ' --paired' }
 
 $process = Start-Process -FilePath $exe -ArgumentList $launch -WindowStyle Hidden -PassThru
 $clock = [Diagnostics.Stopwatch]::StartNew()
