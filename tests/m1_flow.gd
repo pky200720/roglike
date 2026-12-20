@@ -160,6 +160,10 @@ func run() -> void:
 
 func controller_round() -> void:
 	# Only touch the action map. Let the player, weapon, collisions and waves run.
+	# The new storefront sits just above the former five-wave entry.
+	joy_press(JOY_BUTTON_DPAD_DOWN)
+	await ticks(3)
+	expect(root.gui_get_focus_owner().text=="五波开铺","D-pad reaches M2 from storefront")
 	joy_press(JOY_BUTTON_DPAD_DOWN)
 	await ticks(3)
 	for code in [JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_UP]:

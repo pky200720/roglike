@@ -63,9 +63,12 @@ func _struck(foe, amount: int, _id: int, direction: Vector2) -> void:
 	if lethal:
 		living -= 1
 		game.kills += 1
-		var value: int = game.share(LAYOUTS[wave].size(),foe.number-1)
+		var value := coin_value(foe.number)
 		drops.append({"p":foe.position,"value":value})
 		queue_redraw()
+
+func coin_value(number: int) -> int:
+	return game.share(LAYOUTS[wave].size(),number-1)
 
 func _hurt(amount: int) -> void:
 	if pressure:

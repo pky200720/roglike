@@ -43,11 +43,14 @@ func snapshot() -> Dictionary:
 		data.stats[key] = build.get(key)
 	return data.duplicate(true)
 
+func valid_phase(value: String) -> bool:
+	return value in ["draw","fight","evolve","reward","replace","contract","sign"]
+
 func restore(source: Dictionary) -> bool:
 	if source.get("schema",0)!=2 or not source.has_all(KEYS) or not source.has_all(["stats","open_state","reward_state"]):
 		return false
 	var data := source.duplicate(true)
-	if not data.stats is Dictionary or not data.stats.has_all(STATS) or data.phase not in ["draw","fight","evolve","reward","replace","contract","sign"]:
+	if not data.stats is Dictionary or not data.stats.has_all(STATS) or not data.phase is String or not valid_phase(data.phase):
 		return false
 	if not data.stats.slots is Dictionary or data.stats.slots.size()>6 or data.wave not in [1,2,3,4,5]:
 		return false

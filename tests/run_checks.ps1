@@ -26,7 +26,7 @@ try {
     Invoke-GodotCheck -Arguments ($base + @('res://tests/check.gd','--','--check')) -Expected 'RESULT 37/37'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/flow.gd','--','--check')) -Expected 'FLOW 18/18'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m1.gd','--','--check')) -Expected 'M1 50/50'
-    Invoke-GodotCheck -Arguments ($base + @('res://tests/m1_flow.gd','--','--check')) -Expected 'M1_FLOW 40/40'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m1_flow.gd','--','--check')) -Expected 'M1_FLOW 41/41'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/restart.gd','--','--check','--write')) -Expected 'WRITE true'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/restart.gd','--','--check')) -Expected 'RESTART true'
     $checks = [ordered]@{m2_build=24; m2_session=131; m2_shots=42; m2_flow=170; m2_edges=21}
@@ -36,18 +36,22 @@ try {
     }
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m2_disk.gd','--','--check','--write')) -Expected 'RESULT 2/2'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m2_disk.gd','--','--check')) -Expected 'RESULT 6/6'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_state.gd','--','--check','--write')) -Expected 'RESULT 42/42'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_state.gd','--','--check')) -Expected 'RESULT 13/13'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_flow.gd','--','--check')) -Expected 'RESULT 95/95'
     if ($StressAudit) {
         Invoke-GodotCheck -Arguments ($base + @('res://tests/m1_stress.gd','--','--check','--bench','--stress','--quick')) -Expected 'STRESS_AUDIT true'
     }
     if ($Graphics) {
         Invoke-GodotCheck -Arguments @('--max-fps','60','--quit-after','1000','--script','res://tests/visual.gd','--','--check') -Expected 'BACK Main paused=false'
         Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','6000','--script','res://tests/m2_visual.gd','--','--check') -Expected 'RESULT 13/13'
+        Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','16000','--script','res://tests/m3_flow.gd','--','--check','--pictures') -Expected 'RESULT 104/104'
     }
     if ($Export) {
         New-Item -ItemType Directory -Path build -Force | Out-Null
         Invoke-GodotCheck -Arguments @('--headless','--export-release','Windows','build/ShuaiShouZhangGui.exe')
         Invoke-GodotCheck -Arguments @('--headless','--script','res://tests/notices.gd')
-        $guide = (Get-Content -LiteralPath 'docs/M2-PLAY.txt' -Encoding UTF8 -Raw).Replace("`r`n","`n")
+        $guide = (Get-Content -LiteralPath 'docs/M3-PLAY.txt' -Encoding UTF8 -Raw).Replace("`r`n","`n")
         $destination = Join-Path (Get-Location) 'build/游玩说明.txt'
         [IO.File]::WriteAllText($destination,$guide,[Text.UTF8Encoding]::new($true))
     }

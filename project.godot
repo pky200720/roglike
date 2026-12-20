@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="甩手掌柜"
-config/version="0.3.1"
+config/version="0.4.0-dev"
 run/main_scene="res://app/Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -12,6 +12,7 @@ config/icon="res://icon.svg"
 Settings="*res://save/settings.gd"
 Sounds="*res://ui/sounds.gd"
 NightBook="*res://m2/book.gd"
+Counter="*res://m3/counter.gd"
 
 [display]
 window/size/viewport_width=1280

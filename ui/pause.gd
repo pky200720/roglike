@@ -13,7 +13,7 @@ func _ready() -> void:
 	var pane := Paper.veil(self, Rect2(453,123,374,474))
 	Paper.label(pane,"暂  歇",Rect2(453,158,374,55),36,Paper.GOLD,true)
 	resume_button = Paper.button(pane,"继续战斗" if room.combat_mode else "继续练习",Rect2(503,241,274,54),resume,true)
-	Paper.button(pane,"重新开始",Rect2(503,314,274,54),restart)
+	Paper.button(pane,"重打本房" if room.has_method("ask_abandon") else "重新开始",Rect2(503,314,274,54),restart)
 	Paper.button(pane,"设  置",Rect2(503,387,274,54),options.open)
 	Paper.button(pane,"返回标题",Rect2(503,460,274,54),back)
 	add_child(options)
@@ -24,7 +24,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
-		if room.has_method("leave_choice") and room.game.phase!="fight":
+		if room.has_method("leave_choice") and (room.game.phase!="fight" or (room.has_method("ask_abandon") and (room.confirm_quit or room.saving_failed))):
 			room.leave_choice()
 		elif room.combat_mode and room.fight.finished():
 			back()

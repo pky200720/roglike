@@ -21,16 +21,23 @@ func _ready() -> void:
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_layer.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	Paper.label(menu,"甩手掌柜", Rect2(80,146,514,124),108,Paper.WHITE,true)
-	Paper.label(menu,"夜  半  开  铺     ·     算  珠  试  武",Rect2(92,272,470,40),21,Paper.GOLD,true)
+	Paper.label(menu,"甩手掌柜", Rect2(80,76,514,124),108,Paper.WHITE,true)
+	Paper.label(menu,"夜  半  开  铺     ·     算  珠  试  武",Rect2(92,198,470,40),21,Paper.GOLD,true)
+	var counter = get_node("/root/Counter")
+	var label := "进入当铺" if counter.saved.is_empty() else "继续收账"
+	if counter.saved.get("phase") in counter.Journey.END:
+		label = "查看结算"
+	if counter.blocked:
+		label = "查看存档问题"
+	var begin := Paper.button(menu,label,Rect2(193,260,268,54),journey,true)
 	var night_label := "五波开铺" if get_node("/root/NightBook").saved.is_empty() else "继续五波"
-	var begin := Paper.button(menu,night_label,Rect2(193,326,268,54),night,true)
+	Paper.button(menu,night_label,Rect2(193,326,268,54),night)
 	begin.name = "Begin"
 	Paper.button(menu,"三波实战",Rect2(193,388,268,54),battle)
 	Paper.button(menu,"木桩练习",Rect2(193,450,268,54),start)
 	Paper.button(menu,"设  置",Rect2(193,512,268,54),options.open)
 	Paper.button(menu,"退  出",Rect2(193,574,268,54),get_tree().quit)
-	Paper.label(menu,"五波原型   /   "+ProjectSettings.get_setting("application/config/version"),Rect2(44,656,190,32),15,Color("89a8a7"))
+	Paper.label(menu,"当铺夜行   /   "+ProjectSettings.get_setting("application/config/version"),Rect2(44,656,260,32),15,Color("89a8a7"))
 	add_child(options)
 	begin.grab_focus()
 
@@ -38,6 +45,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and options.visible:
 		options.close()
 		get_viewport().set_input_as_handled()
+
+func journey() -> void:
+	get_tree().change_scene_to_file("res://m3/Run.tscn")
 
 func night() -> void:
 	get_tree().change_scene_to_file("res://m2/Night.tscn")

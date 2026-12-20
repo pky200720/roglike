@@ -146,6 +146,12 @@ func _process(delta: float) -> void:
 			focus.grab_focus()
 
 func refresh() -> void:
+	reset_surface()
+	if top.visible:
+		return
+	show_choice()
+
+func reset_surface() -> void:
 	generation += 1
 	actions.clear()
 	focus = null
@@ -163,6 +169,8 @@ func refresh() -> void:
 		return
 	ready_for_input = false
 	delay = 0.20
+
+func show_choice() -> void:
 	panel = Paper.veil(self,Rect2(116,68,1048,584))
 	var titles := {"draw":"开铺抽取","reward":"清场选赏","replace":"六槽已满","evolve":"算盘进化","contract":"能力典当","sign":"落印确认","won":"五波尽破","lost":"掌柜倒下了"}
 	item(titles[mode],Rect2(155,89,300,63),39,Paper.GOLD,true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -230,8 +238,14 @@ func card(x: float, width: float, title: String, detail: String, name: String, a
 	item(detail,Rect2(x+4,297,width-8,48),16)
 	button(name,Rect2(x+24,365,width-48,48),select.bind(action))
 
+func reward_caption() -> String:
+	return "第 %d 波结清    ·    铜钱共 15    ·    当票 +1    ·    %s升至 %d 级"%[game.wave,path_name(),build.level]
+
+func reward_hint() -> String:
+	return "领完即收铺" if game.wave==5 else "选择后继续"
+
 func rewards() -> void:
-	line("第 %d 波结清    ·    铜钱共 15    ·    当票 +1    ·    %s升至 %d 级"%[game.wave,path_name(),build.level],180,19,Paper.JADE)
+	line(reward_caption(),180,19,Paper.JADE)
 	for i in 3:
 		var id: String = game.choices[i]
 		var info: Array = B.AFFIX.get(id,B.EXTRA.get(id,[]))
@@ -254,13 +268,13 @@ func rewards() -> void:
 	if build.rerolls:
 		button("重掷这三项    × 1",Rect2(500,461,280,49),select.bind(game.reroll))
 	else:
-		line("三选一    /    "+("领完即收铺" if game.wave==5 else "选择后继续"),462,17,Paper.JADE)
+		line("三选一    /    "+reward_hint(),462,17,Paper.JADE)
 
 func branch() -> void:
 	line("四级    ·    选择算盘的进化方向",181,19,Paper.JADE)
 	card(164,462,"财可通神","每次扇射三枚，各 55% 伤害，左右偏转 18°","选清群路线",game.evolve.bind("fan"))
 	card(654,462,"生死账簿","连续三次命中同一敌人，追加 200% 伤害","选追单路线",game.evolve.bind("ledger"))
-	line("进化不占槽位    ·    选定后再领取本波奖励",464,17)
+	line("进化不占槽位    ·    选定后再领取奖励",464,17)
 
 func swap() -> void:
 	line("装入「"+B.AFFIX[game.pending][0]+"」    ·    选一条替换，原等级将丢失",181,20,Paper.GOLD)
@@ -279,7 +293,7 @@ func swap() -> void:
 	button("取消替换",Rect2(524,468,232,47),select.bind(game.replace.bind("")),false,true)
 
 func trade() -> void:
-	line("可当掉一种本事，换来后两波的优势。契约只持续到本局结束。",181,19,Paper.JADE)
+	line("可当掉一种本事，换来剩余战斗的优势。契约只持续到本局结束。",181,19,Paper.JADE)
 	if "legs" in game.contracts:
 		card(164,462,"当掉双腿","不能移动或闪避，射程翻倍，每 2 秒 +4 盾","查看双腿契约",game.offer.bind("legs"))
 	else:

@@ -6,12 +6,15 @@ var clock := 0.0
 @onready var book := get_node("/root/NightBook")
 
 func _ready() -> void:
+	setup_night(preload("res://m2/waves.gd").new(),preload("res://m2/overlay.gd").new())
+
+func setup_night(battle, interface_layer) -> void:
 	dummy.hide()
 	dummy.collision_layer = 0
 	add_child(fx)
-	fight = preload("res://m2/waves.gd").new()
+	fight = battle
 	add_child(fight)
-	hud = preload("res://m2/overlay.gd").new()
+	hud = interface_layer
 	add_child(hud)
 	add_child(pause_screen)
 	player.dashed.connect(func(at,dir): fx.add_mark(at,dir,0,"dash"))
@@ -25,6 +28,10 @@ func _ready() -> void:
 		transition()
 
 func transition() -> void:
+	book.store_step(game)
+	present()
+
+func present() -> void:
 	held = false
 	tapped = Vector2.ZERO
 	weapon.clear()
@@ -36,7 +43,6 @@ func transition() -> void:
 	player.hp = game.hp
 	player.visible = game.phase=="fight"
 	fight.stage = fight.Stage.REST
-	book.store_step(game)
 	if game.phase=="fight":
 		get_tree().paused = false
 		clock = 0
