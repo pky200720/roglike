@@ -19,6 +19,7 @@ func setup_night(battle, interface_layer) -> void:
 	add_child(pause_screen)
 	player.dashed.connect(func(at,dir): fx.add_mark(at,dir,0,"dash"))
 	player.ward_broken.connect(weapon.shield_break)
+	weapon.cast.connect(player.throw_bead)
 	weapon.cast.connect(func(_id): sounds.play_tone(410))
 	get_window().focus_exited.connect(_lost_focus)
 	game = book.open()
@@ -89,7 +90,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("attack"):
 		held = true
-		tapped = (player.position+player.HAND).direction_to(get_viewport().get_mouse_position())
+		tapped = (player.position+player.HAND).direction_to(get_global_mouse_position())
 		if tapped.is_zero_approx():
 			tapped = player.aim
 	if event.is_action_pressed("dash"):
@@ -110,7 +111,7 @@ func _physics_process(delta: float) -> void:
 	if held or not tapped.is_zero_approx() or not player.stick.is_zero_approx():
 		var heading: Vector2 = player.stick.normalized()
 		if heading.is_zero_approx():
-			heading = (player.position+player.HAND).direction_to(get_viewport().get_mouse_position())
+			heading = (player.position+player.HAND).direction_to(get_global_mouse_position())
 		if not tapped.is_zero_approx():
 			heading = tapped
 		tapped = Vector2.ZERO

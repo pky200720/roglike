@@ -30,6 +30,9 @@ func safe_for_legs(layouts := LAYOUTS) -> bool:
 				return false
 	return true
 
+func prepare_field() -> void:
+	pass
+
 func begin(session) -> void:
 	clean()
 	game = session
@@ -41,7 +44,11 @@ func begin(session) -> void:
 	player.reset()
 	player.loadout = game.build
 	player.hp = game.hp
+	prepare_field()
 	weapon.start(player,foes,game.build)
+	start_encounter()
+
+func start_encounter() -> void:
 	delay = 2.0 if wave==0 else 0.0
 	var layout: Array = LAYOUTS[wave]
 	for i in (1 if wave==0 else layout.size()):
@@ -64,8 +71,9 @@ func _struck(foe, amount: int, _id: int, direction: Vector2) -> void:
 		living -= 1
 		game.kills += 1
 		var value := coin_value(foe.number)
-		drops.append({"p":foe.position,"value":value})
-		queue_redraw()
+		if value>0:
+			drops.append({"p":foe.position,"value":value})
+			queue_redraw()
 
 func coin_value(number: int) -> int:
 	return game.share(LAYOUTS[wave].size(),number-1)
@@ -92,12 +100,7 @@ func _physics_process(delta: float) -> void:
 	game.time += delta
 	game.build.advance(delta)
 	game.peak = maxi(game.peak,weapon.balls.size()+bolts.get_child_count())
-	if delay>0:
-		delay -= delta
-		if delay<=0 or living==0:
-			delay = 0
-			for i in [1,2]:
-				spawn(LAYOUTS[0][i],false)
+	reinforce(delta)
 	if not hint and wave==0:
 		for foe in foes.get_children():
 			if foe.state==foe.State.WINDUP:
@@ -109,9 +112,20 @@ func _physics_process(delta: float) -> void:
 			game.phase = "lost"
 		else:
 			collect(true)
-			game.clear_wave(player.hp,0,wave!=2 or safe_for_legs())
+			clear_encounter()
 		game.shots += weapon.shots
 		room.transition()
+
+func reinforce(delta: float) -> void:
+	if delay>0:
+		delay -= delta
+		if delay<=0 or living==0:
+			delay = 0
+			for i in [1,2]:
+				spawn(LAYOUTS[0][i],false)
+
+func clear_encounter() -> void:
+	game.clear_wave(player.hp,0,wave!=2 or safe_for_legs())
 
 func _draw() -> void:
 	for coin in drops:

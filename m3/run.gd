@@ -1,13 +1,16 @@
 extends "res://m2/night.gd"
 
 var decor := preload("res://m3/yard.gd").new()
+var arena := preload("res://m3/arena.gd").new()
 var loading := true
 var saving_failed := false
 var confirm_quit := false
 
 func _ready() -> void:
 	book = get_node("/root/Counter")
+	add_child(arena)
 	add_child(decor)
+	weapon.arena = arena
 	setup_night(preload("res://m3/combat.gd").new(),preload("res://m3/overlay.gd").new())
 	loading = false
 	preload("res://ui/paper.gd").button(pause_screen.get_child(0),"放弃本局",Rect2(503,527,274,42),ask_abandon)
@@ -21,14 +24,61 @@ func transition() -> void:
 		get_tree().paused = true
 		hud.refresh()
 		return
-	decor.display(game)
+	var cleared: bool = game.phase in ["reward","replace","style","legacy_style","forge","doors"] and game.kind() in ["coins","trait","forge","style"]
+	player.bead_color = game.Abacus.COLORS[game.build.level-1]
+	if cleared:
+		show_cleared_room()
+		return
+	var fighting: bool = game.phase=="fight"
+	$Floor.visible = not fighting
+	decor.visible = not fighting
+	if not fighting:
+		arena.leave(player)
+	decor.display(game,null)
 	present()
-	if game.phase=="home":
+	if game.phase in ["home","doors"]:
 		player.loadout = null
 		player.reset()
 		player.visible = true
 		player.position = Vector2(640,425)
+		player.active = game.build.deal!="legs"
 		get_tree().paused = false
+
+func movement_released() -> bool:
+	return Input.get_vector("move_left","move_right","move_up","move_down").is_zero_approx()
+
+func show_cleared_room() -> void:
+	# Only a loaded checkpoint needs scenery. Live reward changes merely update
+	# the overlay and reveal doors, without running the room presentation again.
+	if not arena.visible:
+		$Floor.hide()
+		arena.enter(game.graph[game.trail.back()].layout,player,game.place() in game.Route.ELITES)
+		if game.cleared_at.is_finite() and arena.inside(game.cleared_at,11):
+			player.position = game.cleared_at
+		else:
+			game.cleared_at = player.position
+		arena.follow(player.position)
+	if fight.stage==fight.Stage.FIGHT:
+		fight.stage = fight.Stage.REST
+		held = false
+		tapped = Vector2.ZERO
+		weapon.clear()
+		fight.clean()
+		fx.clear()
+		player.dash_requested = false
+		player.dash_left = 0.0
+		player.auto_heading = Vector2.ZERO
+		player.velocity = Vector2.ZERO
+	player.visible = true
+	player.loadout = null
+	player.hp = game.hp
+	var open: bool = game.phase=="doors"
+	decor.visible = open
+	if open:
+		decor.display(game,arena)
+	player.active = open and game.build.deal!="legs" and movement_released()
+	get_tree().paused = not open
+	hud.refresh()
 
 func launch() -> void:
 	if game.phase!="home" or book.blocked:
@@ -47,6 +97,14 @@ func _physics_process(delta: float) -> void:
 	if game.phase=="home":
 		player.position = player.position.clamp(Vector2(448,330),Vector2(835,513))
 		return
+	if game.phase=="doors":
+		if arena.visible:
+			# A key held through the last hit or reward must not move the player.
+			if not player.active and game.build.deal!="legs" and movement_released():
+				player.active = true
+			arena.follow(player.position)
+		hud.mark_nearby()
+		return
 	super._physics_process(delta)
 
 func ask_abandon() -> void:
@@ -62,7 +120,7 @@ func answer_abandon(ok: bool) -> void:
 		transition()
 	else:
 		hud.refresh()
-		if game.phase=="fight":
+		if game.phase in ["fight","doors","home"]:
 			get_tree().paused = false
 
 func leave_choice() -> void:
@@ -86,5 +144,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if game.phase=="home":
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E and hud.ready_for_input:
 			launch()
+		return
+	if game.phase=="doors":
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E:
+			hud.enter_nearby()
 		return
 	super._unhandled_input(event)

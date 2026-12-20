@@ -35,6 +35,7 @@ func _ready() -> void:
 	add_child(pause_screen)
 	if combat_mode:
 		fight.restart()
+	weapon.cast.connect(player.throw_bead)
 	weapon.cast.connect(func(_id: int): sounds.play_tone(410))
 	get_window().focus_exited.connect(_lost_focus)
 	if not benchmark:

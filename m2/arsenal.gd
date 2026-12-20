@@ -6,6 +6,7 @@ signal cast(id: int)
 var player
 var targets
 var build
+var arena
 var shots := 0
 var serial := 0
 var hit_serial := 0
@@ -89,7 +90,7 @@ func target():
 		if not foe.active:
 			continue
 		var distance: float = player.position.distance_to(foe.position)
-		if distance>reach:
+		if distance>reach or (arena and not arena.clear_line(player.position,foe.position)):
 			continue
 		if build.path=="ledger" and foe.number==lock_id:
 			return foe
@@ -110,6 +111,8 @@ func auto_fire() -> void:
 		return
 	for foe in targets.get_children():
 		if foe.number==lock_id and foe.active and foe.position.distance_to(player.position)<=build.reach():
+			if arena and not arena.clear_line(player.position,foe.position):
+				break
 			var dir: Vector2 = player.position.direction_to(foe.position)
 			if dir.is_zero_approx():
 				dir = Vector2.RIGHT
@@ -131,18 +134,25 @@ func try_fire(source, heading: Vector2, by_hand := true) -> bool:
 	else:
 		auto_count += 1
 	var batch := Shot.new(build,serial,epoch)
+	if arena:
+		build.prepare_cast(batch,shots)
 	var origin: Vector2 = source.position + source.HAND
-	var angles := [-18,0,18] if batch.fan else [0]
-	for angle in angles:
-		spawn_ball(batch,origin,heading.normalized().rotated(deg_to_rad(angle)),"main")
+	for angle in batch.angles:
+		var dir := heading.normalized().rotated(deg_to_rad(angle))
+		spawn_ball(batch,origin,dir,"main")
+		if batch.repeat_ticks:
+			schedule(batch,batch.repeat_ticks,origin,dir,"main")
 	if batch.ranks.has("echo"):
-		for angle in angles:
-			schedule(batch,30,origin,heading.normalized().rotated(deg_to_rad(angle)),"echo")
+		for angle in batch.angles:
+			var dir := heading.normalized().rotated(deg_to_rad(angle))
+			schedule(batch,30,origin,dir,"echo")
+			if batch.repeat_ticks:
+				schedule(batch,30+batch.repeat_ticks,origin,dir,"echo")
 	cast.emit(serial)
 	return true
 
 func schedule(batch, delay: int, origin: Vector2, dir: Vector2, kind: String, exclude := 0) -> void:
-	if batch.epoch!=epoch or not batch.reserve(1):
+	if batch.epoch!=epoch or not batch.reserve(0 if kind=="main" else 1):
 		denied += 1
 		return
 	var event := {"due":tick+delay,"at":tick,"b":batch,"p":origin,"d":dir,"kind":kind,"skip":exclude}
@@ -153,8 +163,8 @@ func schedule(batch, delay: int, origin: Vector2, dir: Vector2, kind: String, ex
 	queue.insert(slot,event)
 	queue_peak = maxi(queue_peak,queue.size())
 
-func spawn_ball(batch, origin: Vector2, direction: Vector2, kind: String, skip := 0) -> void:
-	if kind=="main" and not batch.reserve(0):
+func spawn_ball(batch, origin: Vector2, direction: Vector2, kind: String, skip := 0, reserved := false) -> void:
+	if kind=="main" and not reserved and not batch.reserve(0):
 		denied += 1
 		return
 	emitted += 1
@@ -184,8 +194,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		oldest = maxi(oldest,tick-event.at)
 		overdue = maxi(overdue,tick-event.due)
-		var start: Vector2 = player.position+player.HAND if event.kind=="echo" else event.p
-		spawn_ball(event.b,start,event.d,event.kind,event.skip)
+		var start: Vector2 = player.position+player.HAND if event.kind!="split" else event.p
+		spawn_ball(event.b,start,event.d,event.kind,event.skip,true)
 	if count:
 		queue = queue.slice(count)
 	for i in range(balls.size()-1,-1,-1):
@@ -214,6 +224,12 @@ func step(ball: Dictionary, delta: float) -> bool:
 		length = minf(length,batch.reach-ball.distance)
 		ball.distance += length
 		ball.p = before+ball.d*length
+	if arena and not arena.inside(ball.p-player.HAND):
+		if ball.back or ball.kind!="main":
+			return false
+		ball.p = before
+		ball.back = true
+		return true
 	if not ball.back or batch.ranks.has("refund"):
 		contacts(ball,before)
 	if arrive:
@@ -221,7 +237,7 @@ func step(ball: Dictionary, delta: float) -> bool:
 			batch.returned = true
 			build.add_shield(batch.ranks.get("balance",0))
 		return false
-	if not ball.back and (ball.distance>=batch.reach-0.001 or not FIELD.has_point(ball.p)):
+	if not ball.back and (ball.distance>=batch.reach-0.001 or (not arena and not FIELD.has_point(ball.p))):
 		ball.back = true
 	if ball.back and ball.kind!="main":
 		return false
@@ -326,6 +342,8 @@ func burst(at: Vector2, skip: int, batch, radius: int, limit: int, scale: float,
 	for foe in targets.get_children():
 		if not foe.active or foe.number==skip or at.distance_squared_to(foe.position)>radius*radius:
 			continue
+		if arena and not arena.clear_line(at,foe.position):
+			continue
 		hit(foe,batch,scale,at.direction_to(foe.position))
 		limit -= 1
 		if limit==0:
@@ -333,13 +351,17 @@ func burst(at: Vector2, skip: int, batch, radius: int, limit: int, scale: float,
 
 func _draw() -> void:
 	for ball in balls:
-		var color := Color("ffdc81")
+		var color: Color = ball.b.tint
 		if ball.back:
 			color = Color("89e5d3")
 		elif ball.kind=="echo":
 			color = Color("dbb4ff")
 		elif ball.kind=="split":
 			color = Color("ffa870")
+		if ball.b.heavy and ball.kind=="main":
+			draw_line(ball.p,ball.p-ball.d*35,Color(color,0.48),10)
+			draw_circle(ball.p,12,Color("ffda78"))
+			draw_circle(ball.p,10,Color("702f82"))
 		draw_line(ball.p,ball.p-ball.d*19,Color(color,0.58),3)
 		draw_circle(ball.p,7 if ball.kind=="main" else 5,color)
 		draw_circle(ball.p,3,Color("805334"))

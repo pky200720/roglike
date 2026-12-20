@@ -1,28 +1,94 @@
 extends "res://m2/overlay.gd"
 
-const TITLES := {"draw":"挑选算盘","redeem":"典当柜","doors":"挑一扇门","market":"夜市","tea":"茶棚","won":"收账归来","lost":"掌柜倒下了","abandoned":"提前收铺","quit":"放弃本局？","error":"存档未完成"}
+const TITLES := {"draw":"挑选算盘","redeem":"典当柜","style":"习得招式","legacy_style":"习得招式","forge":"铁匠铺","market":"夜市","tea":"茶棚","won":"收账归来","lost":"掌柜倒下了","abandoned":"提前收铺","quit":"放弃本局？","error":"存档未完成"}
 var deposit := ""
+
+var nearest := -1
+var direction_hint: Label
+var gate_buttons := []
+var gate_view: Control
+var return_hint := ""
+
+func _ready() -> void:
+	super._ready()
+	var radar := preload("res://m3/radar.gd").new()
+	radar.room = room
+	top.add_child(radar)
+	for label in [label_hp,wave,purse,cd,gear]:
+		label.add_theme_color_override("font_outline_color",Color("061922"))
+		label.add_theme_constant_override("outline_size",5)
+	tip.add_theme_color_override("font_outline_color",Color("08161d"))
+	tip.add_theme_constant_override("outline_size",5)
+
+func trait_title(id: String) -> String:
+	return game.Abacus.group_name(id)+" · "+B.AFFIX[id][0]
+
+func trait_detail(id: String) -> String:
+	return "每间铜钱房多得 5 铜钱" if id=="magnet" else super.trait_detail(id)
+
+func opening_title(grade: int) -> void:
+	var captions := ["白品  50%   本色","绿品  30%   快拨","蓝品  15%   贯穿","紫品  5%   重珠"]
+	for i in 4:
+		var tint: Color = game.Abacus.COLORS[i]
+		var rect := Rect2(162+i*241,177,233,36)
+		if i==grade:
+			var bg := Panel.new()
+			bg.position = rect.position
+			bg.size = rect.size
+			bg.add_theme_stylebox_override("panel",Paper.box(tint.darkened(0.76),tint,2))
+			panel.add_child(bg)
+		item(captions[i],rect,17,tint if i==grade else tint.darkened(0.26))
+	var label: String = B.GRADES[grade]+"品算盘    "+game.Abacus.summary(grade+1)
+	line(label,215,17,game.Abacus.COLORS[grade])
+
+func weapon_name() -> String:
+	return game.quality()+build.MODELS[build.model]+"算盘"+(" · "+path_name() if build.path!="" else "")
+
+func equipment_line() -> String:
+	if game.phase=="draw":
+		var special := "    ·    紫品重珠「%s」"%build.SEALS[build.model]
+		return build.MODELS[build.model]+"    "+build.NOTES[build.model]+special+"    ·    款式随锻造保留"
+	var traits := names(build.slots) if build.slots else "暂无特性"
+	return "%s    /    %d 槽    %s"%[weapon_name(),build.slots.size(),traits]
 
 func update_battle() -> void:
 	var old = previous
 	super.update_battle()
 	if previous==old:
 		return
-	wave.text = "%d / 7  %s    敌 %d    %s %d级"%[game.trail.size(),game.place(),room.fight.living,path_name(),build.level]
-	if game.wave==3 and not game.links_note:
-		tip.text = "清空这间房，选择算盘进化方向"
-	if game.wave==5 and build.deal=="":
-		tip.text = "守关战    ·    击败守军后收铺" if game.trail.size()==7 else "最后一间选赏房    ·    再往前就是守关战"
+	wave.text = "%d / 7  %s    敌 %d    %s"%[game.trail.size(),game.place(),room.fight.enemies_left(),game.quality()+build.MODELS[build.model]]
+	wave.add_theme_color_override("font_color",game.Abacus.COLORS[build.level-1])
+	var promise: String = game.prize(game.trail.back())
+	var bonus := "    ·    在场 %d"%room.fight.living
+	tip.text = room.arena.NAMES[room.arena.shape]+"    ｜    清场所得    "+promise+bonus
+	if game.wave==1 and room.fight.hint and room.clock<4:
+		tip.text += "    ｜    红圈扩满前闪避"
+	if build.deal=="legs":
+		tip.text += "    ｜    双腿已当，点击房门通行"
+	elif build.deal=="life":
+		tip.text += "    ｜    阳寿已当，伤害 +100%"
+	if not build.slots:
+		gear.text = "手动    ｜    按住左键连射，右键归珠    ｜    暂无特性"
+	if build.path!="":
+		gear.text += "    ｜    "+path_name()
+	if build.level>1:
+		gear.text += "    ｜    "+game.Abacus.FEATURES[build.level-1]
+	if build.level==4:
+		gear.text += "「"+build.SEALS[build.model]+"」"
+	gear.add_theme_font_size_override("font_size",15 if gear.text.length()>76 else 17)
 
 func reward_caption() -> String:
-	return "%s结清    ·    铜钱 +%d    ·    当票 +1    ·    %s升至 %d 级"%[game.place(),game.income(),path_name(),build.level]
+	return "%s清场    ·    选择一项武器特性    ·    仍为%s算盘"%[game.place(),game.quality()]
 
 func reward_hint() -> String:
-	return "选赏后决定是否典当" if game.wave==3 else "选赏后挑门前进"
+	return "装入或升级特性后开门"
 
 func refresh() -> void:
 	if room.game.phase not in ["won","lost"]:
 		deposit = ""
+	gate_buttons.clear()
+	return_hint = ""
+	nearest = -1
 	reset_surface()
 	if room.book.blocked or room.saving_failed:
 		mode = "error"
@@ -30,14 +96,17 @@ func refresh() -> void:
 		mode = "quit"
 	elif mode=="fight":
 		return
-	elif mode not in TITLES and mode!="home":
+	elif mode not in TITLES and mode not in ["home","doors"]:
 		show_choice()
 		return
 	top.hide()
 	ready_for_input = false
 	delay = 0.20
-	if mode=="home":
-		home()
+	if mode in ["home","doors"]:
+		if mode=="home":
+			home()
+		else:
+			doors()
 		return
 	panel = Paper.veil(self,Rect2(116,68,1048,584))
 	item(TITLES[mode],Rect2(155,89,320,63),38,Paper.GOLD,true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -48,13 +117,24 @@ func refresh() -> void:
 	match mode:
 		"draw":
 			if game.plain:
-				line("白板算盘    ·    无初始词条",238,28,Paper.GOLD)
-				line("奖励可重掷一次。按住左键手动连射，装备「自作主张」才可自动攻击。",320,19)
+				opening_title(0)
+				line("白板起手，特性房可重掷一次",277,23,Paper.GOLD)
+				line("按住左键手动连射，装备「自作主张」才可自动攻击。",331,19)
 				button("带上白板",Rect2(510,438,260,56),select.bind(game.take_opening),true,true)
 			else:
 				opening()
+			for i in build.MODELS.size():
+				var id: String = build.MODELS.keys()[i]
+				var chosen: bool = build.model==id
+				var title: String = ("已选  " if chosen else "")+build.MODELS[id]+["  单发","  连射","  散射"][i]
+				button(title,Rect2(258+i*216,539,204,38),select.bind(game.choose_model.bind(id)),chosen)
 		"redeem": cabinet()
-		"doors": doors()
+		"style","legacy_style":
+			line("选一项招式改变攻击方式    ·    品质仍为"+game.quality(),182,19,Paper.JADE)
+			card(164,462,"财可通神",build.technique(),"选清群招式",game.select_style.bind("fan"))
+			card(654,462,"生死账簿","连续三次命中同一敌人，追加 200% 伤害","选追单招式",game.select_style.bind("ledger"))
+			line("旧局还有一项待领特性" if mode=="legacy_style" else "招式不占特性槽    ·    选定后开门",465,17)
+		"forge": smith()
 		"market": market()
 		"tea":
 			line("掌柜，喝盏热茶再走。",247,30,Paper.GOLD)
@@ -76,12 +156,29 @@ func refresh() -> void:
 	if mode=="error":
 		return
 	stroke(532)
-	line("%s %d 级    /    %d 槽    %s"%[path_name(),build.level,build.slots.size(),names(build.slots)],543,17)
+	line(equipment_line(),543 if mode!="draw" else 582,17)
 	if mode in ["won","lost","abandoned","quit"]:
 		line("当票和柜中词条可带到下局    ·    铜钱和契约仅本局有效",588,16,Paper.JADE)
 	else:
-		item("Esc 返回标题，保留当前进度",Rect2(310,582,650,38),17,Paper.JADE)
+		if mode!="draw":
+			item("Esc 返回标题，保留当前进度",Rect2(310,582,650,38),17,Paper.JADE)
 		button("放弃本局",Rect2(977,582,130,38),room.ask_abandon)
+
+func smith() -> void:
+	var odds: Array = game.forge_odds()
+	var tier: int = build.level
+	line("锻造只改变品质，保留全部武器特性与招式。",183,19,Paper.JADE)
+	for i in 3:
+		var x := 173+i*316
+		var index := clampi(tier-i,0,3)
+		var name: String = ["升品","不变","降品"][i]
+		item("%s    %d%%"%[name,odds[i]],Rect2(x,235,302,47),25,Paper.GOLD)
+		item(B.GRADES[index]+"品算盘" if odds[i]>0 else "已是最低品质",Rect2(x,287,302,46),22,TINT[index])
+		if odds[i]>0:
+			item("基础威力 %d    ·    间隔 %.2f 秒"%[game.Abacus.POWER[index],game.Abacus.PERIOD[index]],Rect2(x,337,302,34),16)
+			item(game.Abacus.FEATURES[index],Rect2(x,373,302,36),16,Paper.JADE)
+	button("不锻造，保留原品",Rect2(339,442,275,54),select.bind(game.forge.bind(false)),false,true)
+	button("确认锻造",Rect2(667,442,275,54),select.bind(game.forge),true)
 
 func home() -> void:
 	panel = Control.new()
@@ -99,9 +196,9 @@ func home() -> void:
 		surface.add_theme_stylebox_override("panel",Paper.box(Color("11292e"),Paper.GOLD))
 		panel.add_child(surface)
 	item("兵 器 架",Rect2(125,274,284,40),24,Paper.GOLD,true)
-	item("白板起手，获一次重掷" if game.plain else "随机品质，可拆取词条",Rect2(125,391,284,40),17,Paper.JADE)
+	item("白品起手，获一次重掷" if game.plain else "随机品质，可拆取特性",Rect2(125,391,284,40),17,Paper.JADE)
 	item("夜 行 难 度",Rect2(870,274,284,40),24,Paper.GOLD,true)
-	item("每间选赏房额外回复 10 生命" if game.easy else "清场后不额外恢复生命",Rect2(870,391,284,40),16,Paper.JADE)
+	item("守关前战斗清场回复 10 生命" if game.easy else "清场后不额外恢复生命",Rect2(870,391,284,40),16,Paper.JADE)
 	button("‹    白板算盘    ›" if game.plain else "‹    抽取算盘    ›",Rect2(148,327,238,50),configure.bind(true))
 	button("‹      轻松      ›" if game.easy else "‹      普通      ›",Rect2(893,327,238,50),configure.bind(false))
 	button("开门收账    E",Rect2(510,543,260,56),room.launch,true,true)
@@ -121,36 +218,166 @@ func cabinet() -> void:
 		line("通关或倒下后，可从已装备的通用词条中寄存一条。",308,20)
 	else:
 		line("可赎回    ·    "+B.AFFIX[slot][0]+"    /    一级",222,27,Paper.GOLD)
-		line(B.AFFIX[slot][2],284,19)
+		line(trait_detail(slot),284,19)
 		if game.tickets>=3 and build.eligible(slot):
 			line("赎回后移出典当柜，"+("同名词条升一级" if build.rank(slot) else "装入本局一个槽位"),345,18,Paper.JADE)
-			button("赎回并出门    −3 当票",Rect2(677,430,296,55),select.bind(game.depart.bind(true,slot)),true)
+			button("赎回并选门    −3 当票",Rect2(677,430,296,55),select.bind(game.depart.bind(true,slot)),true)
 		else:
 			line("当票不足 3 张，保留柜中词条" if game.tickets<3 else "同名词条已满级，保留柜中词条",345,18,Paper.JADE)
-	button("直接去南街",Rect2(314 if actions else 499,430,282,55),select.bind(game.depart.bind(false,slot)),not actions,true)
+	button("直接选门",Rect2(314 if actions else 499,430,282,55),select.bind(game.depart.bind(false,slot)),not actions,true)
+
+func field_door(id: String, tint: Color, tag: String) -> void:
+	var node: Dictionary = game.graph[id]
+	var btn := button(game.prize(id),Rect2(0,0,208,38),select.bind(game.enter.bind(id)))
+	btn.add_theme_color_override("font_color",tint)
+	btn.add_theme_stylebox_override("normal",Paper.box(Paper.NIGHT,tint,2))
+	gate_buttons.append(btn)
+	var note: String = node.place+"  ·  "+tag
+	if node.kind not in ["tea","market","pawn"]:
+		var bounds: Vector2 = room.arena.SIZES[node.layout]
+		note += "  "+room.arena.NAMES[node.layout]+"  敌%d"%game.Route.ENEMIES[game.trail.size()]
+		btn.tooltip_text = "%s   %d × %d"%[note,bounds.x,bounds.y]
+	elif node.kind=="pawn":
+		note += "  可拒签"
+	var portal := button("",Rect2(0,0,204,125),select.bind(game.enter.bind(id)))
+	portal.reparent(btn,false)
+	portal.position = Vector2(2,37)
+	portal.focus_mode = Control.FOCUS_NONE
+	for state in ["normal","disabled","pressed","hover"]:
+		portal.add_theme_stylebox_override(state,Paper.box(Color("ffd5821a") if state=="hover" else Color.TRANSPARENT,Color.TRANSPARENT,0))
+	var sign := Panel.new()
+	sign.position = Vector2(2,37)
+	sign.size = Vector2(204,27)
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sign.add_theme_stylebox_override("panel",Paper.box(Color("1c363b"),tint,1))
+	btn.add_child(sign)
+	btn.reparent(gate_view,false)
+	Paper.label(sign,note,Rect2(0,0,204,27),14,Paper.WHITE)
 
 func doors() -> void:
-	var next: Array = game.graph[game.trail.back()].doors
-	line("已过 %d / 7    ·    "%game.trail.size()+"  →  ".join(game.trail.map(func(id): return game.graph[id].place)),185,18,Paper.JADE)
-	var detail := {"脚夫巷":"全是近战脚夫","引幡街":"两名远程引路幡","夜市":"花铜钱治疗、升级或刷新货架","茶棚":"免费回复 12 生命，获得 4 护盾","闭市守军":"最后一战    ·    通关额外得 2 当票"}
-	for i in next.size():
-		var id: String = next[i]
-		var place: String = game.graph[id].place
-		var elite: bool = place in game.Route.ELITES
-		var desc: String = detail.get(place,"精英敌人    ·    25 铜钱" if elite else "普通敌人    ·    15 铜钱")
-		if game.trail.size()==1:
-			desc += "    ·    15 铜钱"
-		var door := "正门" if next.size()==1 else ("左门" if i==0 else "右门")
-		card(410 if next.size()==1 else 164+i*490,460,place,desc,"走"+door,game.enter.bind(id))
-	line("本房已经结清，选择下一处落脚点。",463,17)
+	panel = Control.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var field: bool = room.arena.visible
+	if field:
+		gate_view = Control.new()
+		gate_view.position = Vector2(0,54)
+		gate_view.size = Vector2(1280,556)
+		gate_view.clip_contents = true
+		gate_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(gate_view)
+		for rect in [Rect2(0,0,1280,54),Rect2(0,610,1280,110)]:
+			var strip := ColorRect.new()
+			strip.color = Color("091a21ec")
+			strip.position = rect.position
+			strip.size = rect.size
+			strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			panel.add_child(strip)
+	var ids: Array = game.exits()
+	var summary := "第 %d / 7 站    ·    挑选下一间房"%[game.trail.size()+1]
+	item(summary,Rect2(22,5,430,42),19,Paper.GOLD)
+	item("生命 %d / %d    盾 %d    铜钱 %d    当票 %d"%[game.hp,build.max_hp(),build.shield,build.coins,game.tickets],Rect2(525,5,552,42),18)
+	for i in ids.size():
+		var id: String = ids[i]
+		var node: Dictionary = game.graph[id]
+		var x: float = room.decor.center(i)
+		var tint := Color(room.decor.TINT[node.kind])
+		var key := "正门" if ids.size()==1 else ("中门" if i==1 and ids.size()==3 else ("左门" if i==0 else "右门"))
+		var tag := "精英" if node.place in game.Route.ELITES else "战斗"
+		if node.kind in ["tea","market","pawn"]:
+			tag = "典当" if node.kind=="pawn" else "歇脚"
+		elif node.kind=="guard":
+			tag = "决战"
+		if field:
+			field_door(id,tint,tag)
+			continue
+		var btn := button(game.prize(id),Rect2(x-153,56,306,48),select.bind(game.enter.bind(id)))
+		btn.add_theme_color_override("font_color",tint)
+		btn.add_theme_stylebox_override("normal",Paper.box(Paper.NIGHT,tint,2))
+		gate_buttons.append(btn)
+		var detail: String = key+"  ·  "+node.place+"  /  "+tag
+		var portal := button("",Rect2(x-150,104,300,160),select.bind(game.enter.bind(id)))
+		portal.focus_mode = Control.FOCUS_NONE
+		for state in ["normal","disabled","pressed","hover"]:
+			portal.add_theme_stylebox_override(state,Paper.box(Color("ffd58213") if state=="hover" else Color.TRANSPARENT,Color.TRANSPARENT,0))
+		item(detail,Rect2(x-150,195,300,38),18,Paper.WHITE)
+		if node.kind not in ["tea","market","pawn"]:
+			var bounds: Vector2 = room.arena.SIZES[node.layout]
+			var size_note := "%s    %d × %d    敌 %d"%[room.arena.NAMES[node.layout],bounds.x,bounds.y,game.Route.ENEMIES[game.trail.size()]]
+			item(size_note,Rect2(x-150,228,300,34),17,tint)
+		else:
+			item("双腿或阳寿 · 可拒签" if node.kind=="pawn" else "无需战斗",Rect2(x-150,228,300,34),17,tint)
+	var receipt := "门上标注本房报酬    ·    完成战斗或交互后领取"
+	if game.trail:
+		match game.kind():
+			"coins": receipt = "铜钱 +%d 已入账    ·    当票 +1"%game.income()
+			"trait": receipt = "已领取武器特性    ·    当票 +1"
+			"style": receipt = "已习得「"+path_name()+"」    ·    当票 +1"
+			"forge": receipt = game.graph[game.trail.back()].get("smith_result","锻造完成")+"    ·    特性保留    ·    当票 +1"
+			"pawn": receipt = "已典当"+deal_name() if build.deal!="" else "未签契约，保留原有能力"
+			"market": receipt = "夜市交易已结清"
+			"tea": receipt = "休息完毕    ·    生命和护盾已补充"
+	if field:
+		line(receipt,613,17,Paper.GOLD)
+		direction_hint = line("",645,18,Paper.JADE)
+		line(equipment_line(),679,16)
+	else:
+		line(receipt,279,18,Paper.GOLD)
+		direction_hint = line("",527,19,Paper.JADE)
+		line("清空战斗房另得 1 张当票    ·    "+"Esc 返回标题，选项保留" if game.trail.size()<6 else "最后一战    ·    击败守军收铺",572,16)
+		line("当前"+game.quality()+"    "+game.Abacus.summary(build.level),604,16,TINT[build.level-1])
+		line(equipment_line(),668,17)
+	button("放弃本局",Rect2(1090,9,140,36),room.ask_abandon)
+	mark_nearby()
+
+func mark_nearby() -> void:
+	if gate_buttons.is_empty():
+		return
+	var p: Vector2 = room.player.position
+	var near := -1
+	var hint := ""
+	if room.arena.visible:
+		var distance := 104.0
+		var screen: Rect2 = room.arena.view()
+		var on_screen := false
+		for i in room.decor.steps.size():
+			var step: Vector2 = room.decor.steps[i]
+			gate_buttons[i].position = step-screen.position-Vector2(104,164)-gate_view.position
+			on_screen = on_screen or gate_view.get_global_rect().has_point(step-screen.position-Vector2(0,56))
+			var gap := p.distance_to(step)
+			if gap<distance and build.deal!="legs" and room.arena.clear_line(p,step,10):
+				distance = gap
+				near = i
+		if not on_screen and room.decor.steps:
+			var toward: Vector2 = room.decor.steps[0].lerp(room.decor.steps[-1],0.5)-p
+			var arrow: String = ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(toward.angle()*4/PI),8)]
+			hint = "房门方向    "+arrow
+	elif p.y<259 and build.deal!="legs":
+		for i in gate_buttons.size():
+			if absf(p.x-room.decor.center(i))<136:
+				near = i
+	if near!=nearest or direction_hint.text=="" or return_hint!=hint:
+		return_hint = hint
+		nearest = near
+		if near>=0:
+			direction_hint.text = "按 E 进入    ·    "+gate_buttons[near].text
+			if ready_for_input:
+				gate_buttons[near].grab_focus()
+		elif hint!="":
+			direction_hint.text = hint
+		else:
+			direction_hint.text = "双腿已当    ·    点击房门选路" if build.deal=="legs" else "点击房门，或走到门前按 E 进入"
+
+func enter_nearby() -> void:
+	if nearest>=0 and ready_for_input:
+		gate_buttons[nearest].pressed.emit()
 
 func market() -> void:
-	var id: String = game.stock
-	var can_refresh: bool = build.slots.keys().any(func(k): return k!=id and build.eligible(k))
-	line("用本局铜钱补给    ·    不买也可离开",184,18,Paper.JADE)
+	line("只售补给    ·    武器升级和特性请选对应战斗房",184,18,Paper.JADE)
 	offer(160,"气血散","恢复 20 生命","heal",12,game.hp<build.max_hp())
-	offer(486,"词条升级" if id=="" else B.AFFIX[id][0],"暂无可升级词条" if id=="" else "升至 %d 级"%(build.rank(id)+1),"upgrade",20,id!="")
-	offer(812,"换一件货","换另一项升级" if can_refresh else "没有其他可升级词条","refresh",8,can_refresh)
+	offer(486,"护心符","获得 8 护盾，最多 24","shield",12,build.shield<24)
+	offer(812,"重掷签","特性三选一时重掷一次","reroll",20,build.rerolls==0)
 	button("离开夜市",Rect2(510,457,260,53),select.bind(game.leave_stop),true,true)
 
 func offer(x: int, title: String, note: String, id: String, cost: int, available: bool) -> void:

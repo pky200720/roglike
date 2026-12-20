@@ -3,5 +3,10 @@
 [ext_resource type="PackedScene" path="res://m2/Night.tscn" id="1"]
 [ext_resource type="Script" path="res://m3/run.gd" id="2"]
 
+[ext_resource type="Script" path="res://m3/beads.gd" id="3"]
+
 [node name="Run" instance=ExtResource("1")]
 script = ExtResource("2")
+
+[node name="Weapon" parent="." index="7"]
+script = ExtResource("3")

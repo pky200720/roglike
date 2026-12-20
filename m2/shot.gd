@@ -15,12 +15,20 @@ var lights: bool
 var ledger: bool
 var reach: float
 var expiry: float
+var tint := Color("ffdc81")
+var heavy := false
+var angles := [0]
+var repeat_ticks := 0
+var model := ""
+var tier := 0
 
 func _init(build, serial: int, wave_epoch: int) -> void:
 	id = serial
 	epoch = wave_epoch
 	base = build.base()
 	fan = build.path=="fan"
+	if fan:
+		angles = [-18,0,18]
 	scale = 0.55 if fan else 1.0
 	ledger = build.path=="ledger"
 	ranks = build.slots.duplicate()

@@ -36,23 +36,29 @@ try {
     }
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m2_disk.gd','--','--check','--write')) -Expected 'RESULT 2/2'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m2_disk.gd','--','--check')) -Expected 'RESULT 6/6'
-    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_state.gd','--','--check','--write')) -Expected 'RESULT 42/42'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_arena.gd','--','--check')) -Expected 'RESULT 38/38'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_state.gd','--','--check','--write')) -Expected 'RESULT 102/102'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_state.gd','--','--check')) -Expected 'RESULT 13/13'
-    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_flow.gd','--','--check')) -Expected 'RESULT 95/95'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_choices.gd','--','--check')) -Expected 'RESULT 146/146'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_motion.gd','--','--check')) -Expected 'RESULT 11/11'
+    Invoke-GodotCheck -Arguments @('--headless','--fixed-fps','60','--quit-after','45000','--script','res://tests/m3_flow.gd','--','--check') -Expected 'RESULT 186/186'
     if ($StressAudit) {
         Invoke-GodotCheck -Arguments ($base + @('res://tests/m1_stress.gd','--','--check','--bench','--stress','--quick')) -Expected 'STRESS_AUDIT true'
     }
     if ($Graphics) {
         Invoke-GodotCheck -Arguments @('--max-fps','60','--quit-after','1000','--script','res://tests/visual.gd','--','--check') -Expected 'BACK Main paused=false'
         Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','6000','--script','res://tests/m2_visual.gd','--','--check') -Expected 'RESULT 13/13'
-        Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','16000','--script','res://tests/m3_flow.gd','--','--check','--pictures') -Expected 'RESULT 104/104'
+        Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','5000','--script','res://tests/m3_arena.gd','--','--check','--pictures') -Expected 'RESULT 40/40'
+        Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','1800','--script','res://tests/m3_choices.gd','--','--check','--pictures') -Expected 'RESULT 146/146'
+        Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','1500','--script','res://tests/m3_motion.gd','--','--check','--pictures') -Expected 'RESULT 11/11'
+        Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','45000','--script','res://tests/m3_flow.gd','--','--check','--pictures') -Expected 'RESULT 206/206'
     }
     if ($Export) {
         New-Item -ItemType Directory -Path build -Force | Out-Null
         Invoke-GodotCheck -Arguments @('--headless','--export-release','Windows','build/ShuaiShouZhangGui.exe')
         Invoke-GodotCheck -Arguments @('--headless','--script','res://tests/notices.gd')
         $guide = (Get-Content -LiteralPath 'docs/M3-PLAY.txt' -Encoding UTF8 -Raw).Replace("`r`n","`n")
-        $destination = Join-Path (Get-Location) 'build/游玩说明.txt'
+        $destination = [IO.Path]::Combine((Convert-Path -LiteralPath 'build'),'游玩说明.txt')
         [IO.File]::WriteAllText($destination,$guide,[Text.UTF8Encoding]::new($true))
     }
 } finally {

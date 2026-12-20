@@ -59,7 +59,8 @@ func update_battle() -> void:
 	var cooldown := ceili(p.recharge*10)
 	var flash: bool = room.clock<3.5 and game.links_note!=""
 	var manual: bool = room.held or not p.stick.is_zero_approx()
-	var values := [p.hp,build.shield,build.coins,enemy.living,cooldown,p.tea,flash,manual,enemy.hint,room.clock<4]
+	# A kill and a reinforcement can leave living unchanged on the same tick.
+	var values := [p.hp,build.shield,build.coins,enemy.living,enemy.spawned,cooldown,p.tea,flash,manual,enemy.hint,room.clock<4]
 	if values==previous:
 		return
 	previous = values
@@ -170,6 +171,9 @@ func reset_surface() -> void:
 	ready_for_input = false
 	delay = 0.20
 
+func equipment_line() -> String:
+	return "%s %d 级    /    %d 槽    %s"%[path_name(),build.level,build.slots.size(),names(build.slots)]
+
 func show_choice() -> void:
 	panel = Paper.veil(self,Rect2(116,68,1048,584))
 	var titles := {"draw":"开铺抽取","reward":"清场选赏","replace":"六槽已满","evolve":"算盘进化","contract":"能力典当","sign":"落印确认","won":"五波尽破","lost":"掌柜倒下了"}
@@ -186,7 +190,7 @@ func show_choice() -> void:
 		"sign": confirm_trade()
 		"won","lost": result()
 	stroke(538)
-	var footer := "%s %d 级    /    %d 槽    %s"%[path_name(),build.level,build.slots.size(),names(build.slots)]
+	var footer := equipment_line()
 	line(footer,548,17,Paper.WHITE)
 	var hint := "Esc 返回标题并保留选择    ·    选择期间战斗暂停"
 	if build.combos:
@@ -205,9 +209,15 @@ func show_choice() -> void:
 		hint = "写盘失败，当前进度仅保留在本次运行内"
 	line(hint,591,16,Paper.JADE)
 
+func trait_detail(id: String) -> String:
+	return B.AFFIX[id][2]
+
+func opening_title(grade: int) -> void:
+	line("今夜得了一把  ·  "+B.GRADES[grade]+"品算盘",190,27,TINT[grade])
+
 func opening() -> void:
 	var grade: int = game.opening.grade
-	line("今夜得了一把  ·  "+B.GRADES[grade]+"品算盘",190,27,TINT[grade])
+	opening_title(grade)
 	var items: Array = game.opening.items
 	if items.is_empty():
 		line("白板没有初始词条，选定后送一次清场奖励重掷。",270,21)
@@ -217,7 +227,7 @@ func opening() -> void:
 			var key: String = items[i]
 			var x := 640.0+(i-(items.size()-1)*0.5)*313.0
 			item(B.AFFIX[key][0],Rect2(x-150,245,300,44),23,TINT[grade])
-			item(B.AFFIX[key][2],Rect2(x-154,295,308,39),16)
+			item(trait_detail(key),Rect2(x-154,295,308,39),16)
 			if items.size()>1:
 				button("只拆下这一条",Rect2(x-96,352,192,40),select.bind(game.take_opening.bind(key)))
 		if items.size()>1:
@@ -244,6 +254,9 @@ func reward_caption() -> String:
 func reward_hint() -> String:
 	return "领完即收铺" if game.wave==5 else "选择后继续"
 
+func trait_title(id: String) -> String:
+	return B.AFFIX[id][0]
+
 func rewards() -> void:
 	line(reward_caption(),180,19,Paper.JADE)
 	for i in 3:
@@ -252,14 +265,14 @@ func rewards() -> void:
 		var title: String = info[0]
 		var action := "领取"
 		if id in B.AFFIX:
-			title += "   %d / %d"%[build.rank(id)+1,info[1]]
+			title = trait_title(id)+"   %d / %d"%[build.rank(id)+1,info[1]]
 			if not build.has_room(id):
 				action = "预览替换"
 			elif build.rank(id):
 				action = "升级"
 			else:
 				action = "装入"
-		var detail: String = info[-1]
+		var detail: String = trait_detail(id) if id in B.AFFIX else info[-1]
 		if id in B.AFFIX and build.has_room(id) and not build.rank(id):
 			var diff: Dictionary = build.preview(id,"")
 			if diff.new:
