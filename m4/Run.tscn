@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://m3/Run.tscn" id="1"]
+[ext_resource type="Script" path="res://m4/run.gd" id="2"]
+[ext_resource type="Script" path="res://m4/hammer.gd" id="3"]
+
+[node name="BrickRun" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Weapon" parent="." index="7"]
+script = ExtResource("3")

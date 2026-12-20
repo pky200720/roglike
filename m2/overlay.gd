@@ -41,7 +41,7 @@ func _ready() -> void:
 func names(slots: Dictionary) -> String:
 	var result := PackedStringArray()
 	for id in slots:
-		result.append(B.AFFIX[id][0]+(" ×%d"%slots[id] if slots[id]>1 else ""))
+		result.append(build.catalog()[id][0]+(" ×%d"%slots[id] if slots[id]>1 else ""))
 	return "白板" if result.is_empty() else "  ·  ".join(result)
 
 func path_name() -> String:
@@ -210,29 +210,29 @@ func show_choice() -> void:
 	line(hint,591,16,Paper.JADE)
 
 func trait_detail(id: String) -> String:
-	return B.AFFIX[id][2]
+	return build.catalog()[id][2]
 
 func opening_title(grade: int) -> void:
 	line("今夜得了一把  ·  "+B.GRADES[grade]+"品算盘",190,27,TINT[grade])
 
-func opening() -> void:
+func opening(tool_name := "算盘", guide := "按住左键射击。只有装入「自作主张」才会自动攻击。") -> void:
 	var grade: int = game.opening.grade
 	opening_title(grade)
 	var items: Array = game.opening.items
 	if items.is_empty():
 		line("白板没有初始词条，选定后送一次清场奖励重掷。",270,21)
-		line("按住左键射击。只有装入「自作主张」才会自动攻击。",321,18,Paper.JADE)
+		line(guide,321,18,Paper.JADE)
 	else:
 		for i in items.size():
 			var key: String = items[i]
 			var x := 640.0+(i-(items.size()-1)*0.5)*313.0
-			item(B.AFFIX[key][0],Rect2(x-150,245,300,44),23,TINT[grade])
+			item(build.catalog()[key][0],Rect2(x-150,245,300,44),23,TINT[grade])
 			item(trait_detail(key),Rect2(x-154,295,308,39),16)
 			if items.size()>1:
 				button("只拆下这一条",Rect2(x-96,352,192,40),select.bind(game.take_opening.bind(key)))
 		if items.size()>1:
 			line("拆下单条装到白板会销毁其余词条",399,15,Paper.GOLD)
-	button("带上算盘出门",Rect2(364,452,248,56),select.bind(game.take_opening),true,true)
+	button("带上"+tool_name+"出门",Rect2(364,452,248,56),select.bind(game.take_opening),true,true)
 	if not game.paid and game.tickets>=2:
 		button("再抽一次    −2 当票",Rect2(654,452,265,56),select.bind(game.redraw))
 	else:
@@ -255,16 +255,16 @@ func reward_hint() -> String:
 	return "领完即收铺" if game.wave==5 else "选择后继续"
 
 func trait_title(id: String) -> String:
-	return B.AFFIX[id][0]
+	return build.catalog()[id][0]
 
 func rewards() -> void:
 	line(reward_caption(),180,19,Paper.JADE)
 	for i in 3:
 		var id: String = game.choices[i]
-		var info: Array = B.AFFIX.get(id,B.EXTRA.get(id,[]))
+		var info: Array = build.catalog().get(id,B.EXTRA.get(id,[]))
 		var title: String = info[0]
 		var action := "领取"
-		if id in B.AFFIX:
+		if id in build.catalog():
 			title = trait_title(id)+"   %d / %d"%[build.rank(id)+1,info[1]]
 			if not build.has_room(id):
 				action = "预览替换"
@@ -272,8 +272,8 @@ func rewards() -> void:
 				action = "升级"
 			else:
 				action = "装入"
-		var detail: String = trait_detail(id) if id in B.AFFIX else info[-1]
-		if id in B.AFFIX and build.has_room(id) and not build.rank(id):
+		var detail: String = trait_detail(id) if id in build.catalog() else info[-1]
+		if id in build.catalog() and build.has_room(id) and not build.rank(id):
 			var diff: Dictionary = build.preview(id,"")
 			if diff.new:
 				detail += "\n可点亮 · "+"、".join(diff.new)
@@ -290,7 +290,7 @@ func branch() -> void:
 	line("进化不占槽位    ·    选定后再领取奖励",464,17)
 
 func swap() -> void:
-	line("装入「"+B.AFFIX[game.pending][0]+"」    ·    选一条替换，原等级将丢失",181,20,Paper.GOLD)
+	line("装入「"+build.catalog()[game.pending][0]+"」    ·    选一条替换，原等级将丢失",181,20,Paper.GOLD)
 	for i in 6:
 		var id: String = build.slots.keys()[i]
 		var diff: Dictionary = build.preview(game.pending,id)
@@ -301,7 +301,7 @@ func swap() -> void:
 			change = "恢复手动攻击"+("  ·  "+change if diff.new else "")
 		var x := 162+(i%3)*326
 		var y := 231+floori(i/3.0)*109
-		button("换下 %s ×%d"%[B.AFFIX[id][0],build.rank(id)],Rect2(x,y,303,48),select.bind(game.replace.bind(id)))
+		button("换下 %s ×%d"%[build.catalog()[id][0],build.rank(id)],Rect2(x,y,303,48),select.bind(game.replace.bind(id)))
 		item(change,Rect2(x-5,y+50,313,35),15,Paper.GOLD)
 	button("取消替换",Rect2(524,468,232,47),select.bind(game.replace.bind("")),false,true)
 
@@ -314,10 +314,13 @@ func trade() -> void:
 	card(654,462,"当掉阳寿","生命上限减半，伤害加成 +100%","查看阳寿契约",game.offer.bind("life"))
 	button("不签，照常出门",Rect2(510,463,260,49),select.bind(game.offer.bind("")),false,true)
 
+func legs_hint() -> String:
+	return "不能移动、不能闪避，仍可瞄准和归珠"
+
 func confirm_trade() -> void:
 	var legs: bool = game.pending=="legs"
 	line("典当双腿" if legs else "典当阳寿",205,29,Paper.GOLD)
-	line("不能移动、不能闪避，仍可瞄准和归珠" if legs else "当前生命 %d / 100  →  %d / 50"%[game.hp,mini(game.hp,50)],276,22)
+	line(legs_hint() if legs else "当前生命 %d / 100  →  %d / 50"%[game.hp,mini(game.hp,50)],276,22)
 	line("射程 360 → 720    ·    每 2 秒 +4 护盾，上限 24" if legs else "伤害加成 +100%，与磨刃加成相加",332,19,Paper.JADE)
 	button("再想想",Rect2(364,432,250,54),select.bind(game.sign.bind(false)),false,true)
 	button("确认落印",Rect2(665,432,250,54),select.bind(game.sign.bind(true)),true)

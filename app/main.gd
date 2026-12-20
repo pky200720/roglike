@@ -33,6 +33,11 @@ func _ready() -> void:
 	var night_label := "五波开铺" if get_node("/root/NightBook").saved.is_empty() else "继续五波"
 	Paper.button(menu,night_label,Rect2(193,326,268,54),night)
 	begin.name = "Begin"
+	var brick = get_node("/root/BrickCounter")
+	var caption := "M4   ·   板砖试武" if brick.saved.is_empty() else "M4   ·   继续试武"
+	var trial := Paper.button(menu,caption,Rect2(786,573,308,54),brick_night,true)
+	trial.name = "Brick"
+	Paper.label(menu,"按住左键蓄力，松开落砸    ·    独立进度",Rect2(702,632,476,38),17,Paper.JADE)
 	Paper.button(menu,"三波实战",Rect2(193,388,268,54),battle)
 	Paper.button(menu,"木桩练习",Rect2(193,450,268,54),start)
 	Paper.button(menu,"设  置",Rect2(193,512,268,54),options.open)
@@ -45,6 +50,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and options.visible:
 		options.close()
 		get_viewport().set_input_as_handled()
+
+func brick_night() -> void:
+	get_tree().change_scene_to_file("res://m4/Run.tscn")
 
 func journey() -> void:
 	get_tree().change_scene_to_file("res://m3/Run.tscn")

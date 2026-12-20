@@ -1,7 +1,8 @@
 extends SceneTree
 ## Export the engine's built-in license and dependency acknowledgements.
 func _initialize() -> void:
-	var output := FileAccess.open("res://build/GODOT-NOTICES.txt",FileAccess.WRITE)
+	var folder := "res://build/M4-0.5.0/" if OS.get_cmdline_user_args().has("--m4") else "res://build/"
+	var output := FileAccess.open(folder+"GODOT-NOTICES.txt",FileAccess.WRITE)
 	if not output:
 		quit(1)
 		return

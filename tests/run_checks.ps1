@@ -42,6 +42,7 @@ try {
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_choices.gd','--','--check')) -Expected 'RESULT 146/146'
     Invoke-GodotCheck -Arguments ($base + @('res://tests/m3_motion.gd','--','--check')) -Expected 'RESULT 11/11'
     Invoke-GodotCheck -Arguments @('--headless','--fixed-fps','60','--quit-after','45000','--script','res://tests/m3_flow.gd','--','--check') -Expected 'RESULT 186/186'
+    Invoke-GodotCheck -Arguments ($base + @('res://tests/m4_brick.gd','--','--check')) -Expected 'RESULT 75/75'
     if ($StressAudit) {
         Invoke-GodotCheck -Arguments ($base + @('res://tests/m1_stress.gd','--','--check','--bench','--stress','--quick')) -Expected 'STRESS_AUDIT true'
     }
@@ -52,13 +53,15 @@ try {
         Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','1800','--script','res://tests/m3_choices.gd','--','--check','--pictures') -Expected 'RESULT 146/146'
         Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','1500','--script','res://tests/m3_motion.gd','--','--check','--pictures') -Expected 'RESULT 11/11'
         Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','45000','--script','res://tests/m3_flow.gd','--','--check','--pictures') -Expected 'RESULT 206/206'
+        Invoke-GodotCheck -Arguments @('--fixed-fps','60','--quit-after','35000','--script','res://tests/m4_brick.gd','--','--check','--pictures') -Expected 'RESULT 83/83'
     }
     if ($Export) {
-        New-Item -ItemType Directory -Path build -Force | Out-Null
-        Invoke-GodotCheck -Arguments @('--headless','--export-release','Windows','build/ShuaiShouZhangGui.exe')
-        Invoke-GodotCheck -Arguments @('--headless','--script','res://tests/notices.gd')
-        $guide = (Get-Content -LiteralPath 'docs/M3-PLAY.txt' -Encoding UTF8 -Raw).Replace("`r`n","`n")
-        $destination = [IO.Path]::Combine((Convert-Path -LiteralPath 'build'),'游玩说明.txt')
+        $release = 'build/M4-0.5.0'
+        New-Item -ItemType Directory -Path $release -Force | Out-Null
+        Invoke-GodotCheck -Arguments @('--headless','--export-release','Windows',"$release/ShuaiShouZhangGui.exe")
+        Invoke-GodotCheck -Arguments @('--headless','--script','res://tests/notices.gd','--','--check','--m4')
+        $guide = (Get-Content -LiteralPath 'docs/M4-PLAY.txt' -Encoding UTF8 -Raw).Replace("`r`n","`n")
+        $destination = [IO.Path]::Combine((Convert-Path -LiteralPath $release),'游玩说明.txt')
         [IO.File]::WriteAllText($destination,$guide,[Text.UTF8Encoding]::new($true))
     }
 } finally {

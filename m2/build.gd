@@ -44,8 +44,11 @@ func rank(id: String) -> int:
 func has_room(id: String) -> bool:
 	return slots.size()<6 or slots.has(id)
 
+func catalog() -> Dictionary:
+	return AFFIX
+
 func eligible(id: String) -> bool:
-	return AFFIX.has(id) and rank(id)<AFFIX[id][1]
+	return catalog().has(id) and rank(id)<catalog()[id][1]
 
 func equip(id: String, remove := "") -> bool:
 	if not eligible(id):

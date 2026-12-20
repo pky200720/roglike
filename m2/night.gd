@@ -20,13 +20,16 @@ func setup_night(battle, interface_layer) -> void:
 	player.dashed.connect(func(at,dir): fx.add_mark(at,dir,0,"dash"))
 	player.ward_broken.connect(weapon.shield_break)
 	weapon.cast.connect(player.throw_bead)
-	weapon.cast.connect(func(_id): sounds.play_tone(410))
+	weapon.cast.connect(func(_id): sounds.play_tone(cast_pitch()))
 	get_window().focus_exited.connect(_lost_focus)
 	game = book.open()
 	if benchmark:
 		add_child(preload("res://dev/frame_probe.gd").new())
 	else:
 		transition()
+
+func cast_pitch() -> int:
+	return 410
 
 func transition() -> void:
 	book.store_step(game)

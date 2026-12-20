@@ -5,6 +5,8 @@ const HAND := Vector2(0, -30)
 signal injured(amount: int)
 signal ward_broken
 var loadout
+var brick_equipped := false
+var brick_lift := 0.0
 var bead_color := Color("ffdd91")
 var tea := false
 var rest_time := 0.0
@@ -187,6 +189,18 @@ func _draw() -> void:
 	# A quick wrist snap and spring-back accompany each real cast.
 	draw_set_transform(Vector2.ZERO)
 	var snap := sin(kick*PI*1.4)*kick
+	if brick_equipped:
+		var raise_by := Vector2(-facing*22,-38)*brick_lift
+		var grip := shoulder+Vector2(12*facing,6)+aim*(17.0+kick*18)+raise_by
+		draw_line(shoulder,grip,silk,10)
+		draw_circle(grip,5,Color("dbac7e"))
+		draw_set_transform(grip+Vector2(3*facing,-8),facing*(-0.23-brick_lift*0.80+kick*0.85))
+		draw_rect(Rect2(-18,-10,36,20),ink)
+		draw_rect(Rect2(-16,-8,32,15),Color("a54d32"))
+		draw_rect(Rect2(-16,-8,32,5),bead_color)
+		for x in [-10,0,10]:
+			draw_rect(Rect2(x-2,-1,4,5),Color("59312b"))
+		return
 	var palm := shoulder+Vector2(6*facing,7)+aim*(14.0-5.0*snap)
 	draw_line(shoulder+Vector2(5*facing,3),palm,silk,9)
 	draw_circle(palm,4,Color("dbac7e"))

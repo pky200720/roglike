@@ -55,7 +55,7 @@ func restore(source: Dictionary) -> bool:
 	if not data.stats.slots is Dictionary or data.stats.slots.size()>6 or data.wave not in [1,2,3,4,5]:
 		return false
 	for id in data.stats.slots:
-		if id not in Build.AFFIX or data.stats.slots[id]<1 or data.stats.slots[id]>Build.AFFIX[id][1]:
+		if id not in build.catalog() or data.stats.slots[id]<1 or data.stats.slots[id]>build.catalog()[id][1]:
 			return false
 	for key in KEYS:
 		set(key,data[key])

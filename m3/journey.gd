@@ -84,7 +84,7 @@ func restore(source: Dictionary) -> bool:
 		return false
 	if not super.restore(data) or build.level<1 or build.level>4:
 		return false
-	build.model = data.stats.get("model","plain") if data.stats.get("model","plain") in Abacus.MODELS else "plain"
+	build.model = data.stats.get("model","plain") if data.stats.get("model","plain") in build.MODELS else build.MODELS.keys()[0]
 	cleared_at = Vector2.INF
 	var feet = data.get("cleared_at")
 	if feet is Array and feet.size()==2 and feet.all(func(n): return typeof(n) in [TYPE_INT,TYPE_FLOAT]):
@@ -128,7 +128,7 @@ func prize(id: String) -> String:
 	match node.kind:
 		"coins": return "铜钱 × %d"%payout(node)
 		"trait": return "武器特性 · 三选一"
-		"style": return "算盘招式 · 二选一"
+		"style": return build.TOOL+"招式 · 二选一"
 		"forge": return "锻造 · 升品 %d%%"%forge_odds()[0]
 		"pawn": return "能力典当 · 自选契约"
 		"market": return "夜市 · 铜钱换补给"
@@ -152,7 +152,7 @@ func redraw() -> bool:
 	return not plain and super.redraw()
 
 func choose_model(id: String) -> bool:
-	if phase!="draw" or id not in Abacus.MODELS:
+	if phase!="draw" or id not in build.MODELS:
 		return false
 	build.model = id
 	return true
@@ -169,7 +169,7 @@ func depart(with_item: bool, held_item: String) -> bool:
 	if phase!="redeem":
 		return false
 	if with_item:
-		if held_item in Build.EXCLUSIVE or tickets<3 or not build.equip(held_item):
+		if held_item in build.PRIVATE_TRAITS or tickets<3 or not build.equip(held_item):
 			return false
 		tickets -= 3
 		redeemed = true
@@ -220,7 +220,7 @@ func clear_wave(current_hp: int, _remaining: int, _can_stand: bool) -> bool:
 	return true
 
 func select_style(id: String) -> bool:
-	if phase not in ["style","legacy_style"] or id not in ["fan","ledger"]:
+	if phase not in ["style","legacy_style"] or id not in build.STYLES:
 		return false
 	build.path = id
 	if phase=="legacy_style":
@@ -304,7 +304,7 @@ func leave_stop() -> bool:
 func keepable() -> Array:
 	if phase not in ["won","lost"]:
 		return []
-	return build.slots.keys().filter(func(id): return id not in Build.EXCLUSIVE)
+	return build.slots.keys().filter(func(id): return id not in build.PRIVATE_TRAITS)
 
 func settle(id: String) -> bool:
 	if phase not in END or (id!="" and id not in keepable()):

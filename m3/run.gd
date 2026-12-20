@@ -1,17 +1,20 @@
 extends "res://m2/night.gd"
 
-var decor := preload("res://m3/yard.gd").new()
-var arena := preload("res://m3/arena.gd").new()
+@onready var decor := preload("res://m3/yard.gd").new()
+@onready var arena := preload("res://m3/arena.gd").new()
 var loading := true
 var saving_failed := false
 var confirm_quit := false
 
 func _ready() -> void:
-	book = get_node("/root/Counter")
+	setup_shop(get_node("/root/Counter"),preload("res://m3/overlay.gd").new())
+
+func setup_shop(store, interface_layer) -> void:
+	book = store
 	add_child(arena)
 	add_child(decor)
 	weapon.arena = arena
-	setup_night(preload("res://m3/combat.gd").new(),preload("res://m3/overlay.gd").new())
+	setup_night(preload("res://m3/combat.gd").new(),interface_layer)
 	loading = false
 	preload("res://ui/paper.gd").button(pause_screen.get_child(0),"放弃本局",Rect2(503,527,274,42),ask_abandon)
 

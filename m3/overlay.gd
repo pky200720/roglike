@@ -21,15 +21,15 @@ func _ready() -> void:
 	tip.add_theme_constant_override("outline_size",5)
 
 func trait_title(id: String) -> String:
-	return game.Abacus.group_name(id)+" · "+B.AFFIX[id][0]
+	return build.group_name(id)+" · "+build.catalog()[id][0]
 
 func trait_detail(id: String) -> String:
 	return "每间铜钱房多得 5 铜钱" if id=="magnet" else super.trait_detail(id)
 
 func opening_title(grade: int) -> void:
-	var captions := ["白品  50%   本色","绿品  30%   快拨","蓝品  15%   贯穿","紫品  5%   重珠"]
+	var captions: Array = build.CAPTIONS
 	for i in 4:
-		var tint: Color = game.Abacus.COLORS[i]
+		var tint: Color = build.COLORS[i]
 		var rect := Rect2(162+i*241,177,233,36)
 		if i==grade:
 			var bg := Panel.new()
@@ -38,15 +38,15 @@ func opening_title(grade: int) -> void:
 			bg.add_theme_stylebox_override("panel",Paper.box(tint.darkened(0.76),tint,2))
 			panel.add_child(bg)
 		item(captions[i],rect,17,tint if i==grade else tint.darkened(0.26))
-	var label: String = B.GRADES[grade]+"品算盘    "+game.Abacus.summary(grade+1)
-	line(label,215,17,game.Abacus.COLORS[grade])
+	var label: String = B.GRADES[grade]+"品"+build.TOOL+"    "+build.summary(grade+1)
+	line(label,215,17,build.COLORS[grade])
 
 func weapon_name() -> String:
-	return game.quality()+build.MODELS[build.model]+"算盘"+(" · "+path_name() if build.path!="" else "")
+	return game.quality()+build.MODELS[build.model]+build.TOOL+(" · "+path_name() if build.path!="" else "")
 
 func equipment_line() -> String:
 	if game.phase=="draw":
-		var special := "    ·    紫品重珠「%s」"%build.SEALS[build.model]
+		var special := "    ·    %s「%s」"%[build.SPECIAL,build.SEALS[build.model]]
 		return build.MODELS[build.model]+"    "+build.NOTES[build.model]+special+"    ·    款式随锻造保留"
 	var traits := names(build.slots) if build.slots else "暂无特性"
 	return "%s    /    %d 槽    %s"%[weapon_name(),build.slots.size(),traits]
@@ -57,7 +57,7 @@ func update_battle() -> void:
 	if previous==old:
 		return
 	wave.text = "%d / 7  %s    敌 %d    %s"%[game.trail.size(),game.place(),room.fight.enemies_left(),game.quality()+build.MODELS[build.model]]
-	wave.add_theme_color_override("font_color",game.Abacus.COLORS[build.level-1])
+	wave.add_theme_color_override("font_color",build.COLORS[build.level-1])
 	var promise: String = game.prize(game.trail.back())
 	var bonus := "    ·    在场 %d"%room.fight.living
 	tip.text = room.arena.NAMES[room.arena.shape]+"    ｜    清场所得    "+promise+bonus
@@ -68,17 +68,17 @@ func update_battle() -> void:
 	elif build.deal=="life":
 		tip.text += "    ｜    阳寿已当，伤害 +100%"
 	if not build.slots:
-		gear.text = "手动    ｜    按住左键连射，右键归珠    ｜    暂无特性"
+		gear.text = "手动    ｜    "+build.INPUT+"    ｜    暂无特性"
 	if build.path!="":
 		gear.text += "    ｜    "+path_name()
 	if build.level>1:
-		gear.text += "    ｜    "+game.Abacus.FEATURES[build.level-1]
+		gear.text += "    ｜    "+build.FEATURES[build.level-1]
 	if build.level==4:
 		gear.text += "「"+build.SEALS[build.model]+"」"
 	gear.add_theme_font_size_override("font_size",15 if gear.text.length()>76 else 17)
 
 func reward_caption() -> String:
-	return "%s清场    ·    选择一项武器特性    ·    仍为%s算盘"%[game.place(),game.quality()]
+	return "%s清场    ·    选择一项武器特性    ·    仍为%s"%[game.place(),game.quality()+build.TOOL]
 
 func reward_hint() -> String:
 	return "装入或升级特性后开门"
@@ -109,7 +109,7 @@ func refresh() -> void:
 			doors()
 		return
 	panel = Paper.veil(self,Rect2(116,68,1048,584))
-	item(TITLES[mode],Rect2(155,89,320,63),38,Paper.GOLD,true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	item("挑选"+build.TOOL if mode=="draw" else TITLES[mode],Rect2(155,89,320,63),38,Paper.GOLD,true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if mode!="error":
 		var summary := "%s    /    生命 %d / %d    盾 %d    /    铜钱 %d    当票 %d"%["轻松" if game.easy else "普通",game.hp,build.max_hp(),build.shield,build.coins,game.tickets]
 		item(summary,Rect2(440,102,673,38),18,Paper.JADE).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -119,20 +119,19 @@ func refresh() -> void:
 			if game.plain:
 				opening_title(0)
 				line("白板起手，特性房可重掷一次",277,23,Paper.GOLD)
-				line("按住左键手动连射，装备「自作主张」才可自动攻击。",331,19)
+				line(build.GUIDE,331,19)
 				button("带上白板",Rect2(510,438,260,56),select.bind(game.take_opening),true,true)
 			else:
-				opening()
+				opening(build.TOOL,build.GUIDE)
 			for i in build.MODELS.size():
 				var id: String = build.MODELS.keys()[i]
 				var chosen: bool = build.model==id
-				var title: String = ("已选  " if chosen else "")+build.MODELS[id]+["  单发","  连射","  散射"][i]
-				button(title,Rect2(258+i*216,539,204,38),select.bind(game.choose_model.bind(id)),chosen)
+				var title: String = ("已选  " if chosen else "")+build.MODELS[id]+build.LABELS[i]
+				button(title,Rect2(634+(i-build.MODELS.size()*0.5)*216,539,204,38),select.bind(game.choose_model.bind(id)),chosen)
 		"redeem": cabinet()
 		"style","legacy_style":
 			line("选一项招式改变攻击方式    ·    品质仍为"+game.quality(),182,19,Paper.JADE)
-			card(164,462,"财可通神",build.technique(),"选清群招式",game.select_style.bind("fan"))
-			card(654,462,"生死账簿","连续三次命中同一敌人，追加 200% 伤害","选追单招式",game.select_style.bind("ledger"))
+			style_cards()
 			line("旧局还有一项待领特性" if mode=="legacy_style" else "招式不占特性槽    ·    选定后开门",465,17)
 		"forge": smith()
 		"market": market()
@@ -148,7 +147,7 @@ func refresh() -> void:
 		"error":
 			if room.book.blocked:
 				line("没有可读的完整存档，或存档版本较新。已保留原文件。",269,21)
-				line("请检查 user://m3/ 内的两代记录。",323,18,Paper.JADE)
+				line("请检查 "+room.book.root+" 内的两代记录。",323,18,Paper.JADE)
 				button("返回标题",Rect2(510,442,260,54),room.pause_screen.back)
 			else:
 				line("进度尚未写入。请检查磁盘空间和写入权限后重试。",270,20)
@@ -164,6 +163,10 @@ func refresh() -> void:
 			item("Esc 返回标题，保留当前进度",Rect2(310,582,650,38),17,Paper.JADE)
 		button("放弃本局",Rect2(977,582,130,38),room.ask_abandon)
 
+func style_cards() -> void:
+	card(164,462,"财可通神",build.technique(),"选清群招式",game.select_style.bind("fan"))
+	card(654,462,"生死账簿","连续三次命中同一敌人，追加 200% 伤害","选追单招式",game.select_style.bind("ledger"))
+
 func smith() -> void:
 	var odds: Array = game.forge_odds()
 	var tier: int = build.level
@@ -173,10 +176,10 @@ func smith() -> void:
 		var index := clampi(tier-i,0,3)
 		var name: String = ["升品","不变","降品"][i]
 		item("%s    %d%%"%[name,odds[i]],Rect2(x,235,302,47),25,Paper.GOLD)
-		item(B.GRADES[index]+"品算盘" if odds[i]>0 else "已是最低品质",Rect2(x,287,302,46),22,TINT[index])
+		item(B.GRADES[index]+"品"+build.TOOL if odds[i]>0 else "已是最低品质",Rect2(x,287,302,46),22,TINT[index])
 		if odds[i]>0:
-			item("基础威力 %d    ·    间隔 %.2f 秒"%[game.Abacus.POWER[index],game.Abacus.PERIOD[index]],Rect2(x,337,302,34),16)
-			item(game.Abacus.FEATURES[index],Rect2(x,373,302,36),16,Paper.JADE)
+			item("基础威力 %d    ·    间隔 %.2f 秒"%[build.POWER[index],build.PERIOD[index]],Rect2(x,337,302,34),16)
+			item(build.FEATURES[index],Rect2(x,373,302,36),16,Paper.JADE)
 	button("不锻造，保留原品",Rect2(339,442,275,54),select.bind(game.forge.bind(false)),false,true)
 	button("确认锻造",Rect2(667,442,275,54),select.bind(game.forge),true)
 
@@ -188,7 +191,7 @@ func home() -> void:
 	item("永  安  当  铺",Rect2(460,87,360,60),36,Paper.GOLD,true)
 	line("常夜    /    第 %d 次开铺    /    当票 %d"%[room.book.profile.last+1,game.tickets],189,20)
 	var slot: String = room.book.profile.cabinet
-	line("典当柜    ·    "+("空" if slot=="" else B.AFFIX[slot][0]+"    出门前可赎回"),234,18,Paper.JADE)
+	line("典当柜    ·    "+("空" if slot=="" else build.catalog()[slot][0]+"    出门前可赎回"),234,18,Paper.JADE)
 	for x in [121,866]:
 		var surface := Panel.new()
 		surface.position = Vector2(x+4,258)
@@ -199,7 +202,7 @@ func home() -> void:
 	item("白品起手，获一次重掷" if game.plain else "随机品质，可拆取特性",Rect2(125,391,284,40),17,Paper.JADE)
 	item("夜 行 难 度",Rect2(870,274,284,40),24,Paper.GOLD,true)
 	item("守关前战斗清场回复 10 生命" if game.easy else "清场后不额外恢复生命",Rect2(870,391,284,40),16,Paper.JADE)
-	button("‹    白板算盘    ›" if game.plain else "‹    抽取算盘    ›",Rect2(148,327,238,50),configure.bind(true))
+	button("‹    "+("白板" if game.plain else "抽取")+build.TOOL+"    ›",Rect2(148,327,238,50),configure.bind(true))
 	button("‹      轻松      ›" if game.easy else "‹      普通      ›",Rect2(893,327,238,50),configure.bind(false))
 	button("开门收账    E",Rect2(510,543,260,56),room.launch,true,true)
 	line("WASD 走动    ·    点击两侧切换配置    ·    Esc 返回标题",666,17,Paper.JADE)
@@ -217,7 +220,7 @@ func cabinet() -> void:
 		line("柜里还没有寄存的词条",242,26,Paper.GOLD)
 		line("通关或倒下后，可从已装备的通用词条中寄存一条。",308,20)
 	else:
-		line("可赎回    ·    "+B.AFFIX[slot][0]+"    /    一级",222,27,Paper.GOLD)
+		line("可赎回    ·    "+build.catalog()[slot][0]+"    /    一级",222,27,Paper.GOLD)
 		line(trait_detail(slot),284,19)
 		if game.tickets>=3 and build.eligible(slot):
 			line("赎回后移出典当柜，"+("同名词条升一级" if build.rank(slot) else "装入本局一个槽位"),345,18,Paper.JADE)
@@ -326,7 +329,7 @@ func doors() -> void:
 		line(receipt,279,18,Paper.GOLD)
 		direction_hint = line("",527,19,Paper.JADE)
 		line("清空战斗房另得 1 张当票    ·    "+"Esc 返回标题，选项保留" if game.trail.size()<6 else "最后一战    ·    击败守军收铺",572,16)
-		line("当前"+game.quality()+"    "+game.Abacus.summary(build.level),604,16,TINT[build.level-1])
+		line("当前"+game.quality()+"    "+build.summary(build.level),604,16,TINT[build.level-1])
 		line(equipment_line(),668,17)
 	button("放弃本局",Rect2(1090,9,140,36),room.ask_abandon)
 	mark_nearby()
@@ -392,15 +395,15 @@ func settlement() -> void:
 	var slot: String = room.book.profile.cabinet
 	line("本局获得 %d 当票    ·    击破 %d    ·    出手 %d    ·    战斗 %.1f 秒"%[game.earned,game.kills,game.shots,game.time],184,19,Paper.JADE)
 	if deposit!="":
-		line("寄存一级「"+B.AFFIX[deposit][0]+"」"+("，覆盖「"+B.AFFIX[slot][0]+"」" if slot!="" else ""),282,24,Paper.GOLD)
+		line("寄存一级「"+build.catalog()[deposit][0]+"」"+("，覆盖「"+build.catalog()[slot][0]+"」" if slot!="" else ""),282,24,Paper.GOLD)
 		button("再想想",Rect2(352,405,260,53),choose_deposit.bind(""),false,true)
 		button("确认寄存并回铺",Rect2(665,405,260,53),select.bind(game.settle.bind(deposit)),true)
 		return
 	var choices: Array = game.keepable()
-	line(("选一条通用词条寄存，保留一级" if choices else "本局没有可寄存的词条")+"    /    柜内"+("空" if slot=="" else "「"+B.AFFIX[slot][0]+"」"),239,19,Paper.GOLD)
+	line(("选一条通用词条寄存，保留一级" if choices else "本局没有可寄存的词条")+"    /    柜内"+("空" if slot=="" else "「"+build.catalog()[slot][0]+"」"),239,19,Paper.GOLD)
 	for i in choices.size():
 		var id: String = choices[i]
-		button(B.AFFIX[id][0],Rect2(224+i%3*285,302+floori(i/3.0)*67,258,49),choose_deposit.bind(id))
+		button(build.catalog()[id][0],Rect2(224+i%3*285,302+floori(i/3.0)*67,258,49),choose_deposit.bind(id))
 	button("保留原柜，回到当铺" if slot!="" else "直接回到当铺",Rect2(483,450,314,55),select.bind(game.settle.bind("")),true,true)
 
 func choose_deposit(id: String) -> void:

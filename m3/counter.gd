@@ -16,8 +16,11 @@ func _ready() -> void:
 	if disk:
 		load_saved()
 
+func new_journey(seed_value: int, wallet: int):
+	return Journey.new(seed_value,wallet)
+
 func open():
-	var g := Journey.new(randi(),profile.tickets)
+	var g = new_journey(randi(),profile.tickets)
 	if saved.is_empty():
 		g.phase = "home"
 	elif not g.restore(saved):
@@ -99,7 +102,7 @@ func load_saved() -> void:
 		if account.active==0:
 			if not r.data.is_empty():
 				continue
-		elif account.active<=account.last or r.data.get("number")!=account.active or r.data.get("tickets")!=account.tickets or not Journey.new().restore(r.data):
+		elif account.active<=account.last or r.data.get("number")!=account.active or r.data.get("tickets")!=account.tickets or not new_journey(418,0).restore(r.data):
 			continue
 		best = int(stamp.generation)
 		profile = account
