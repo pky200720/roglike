@@ -1,4 +1,8 @@
 extends RefCounted
+const Traits = preload("res://actors/attributes.gd")
+var talents := []
+# Unsaved distance since the previous empowered attack. Reset on room entry.
+var mileage := 0.0
 ## The v0.2 M2 abacus catalogue. Keep IDs stable in saved choices.
 const AFFIX := {
 	"sharp":["磨刃",3,"每级伤害 +15%"],
@@ -30,11 +34,14 @@ var found := []
 var level := 1
 var path := ""
 var deal := ""
-var shield := 0
+var shield := 0:
+	set(value):
+		shield = clampi(value,0,Traits.MAX_SHIELD)
 var coins := 0
 var rerolls := 0
 var guard_count := 0
 var heal_cd := 0.0
+var heals_left := -1 # Unrestricted in legacy modes and on relaxed routes.
 var bell_cd := 0.0
 var legs_time := 0.0
 
@@ -90,6 +97,18 @@ func reach() -> float:
 func max_hp() -> int:
 	return 50 if deal=="life" else 100
 
+func walk_speed() -> float:
+	return 0.0 if deal=="legs" else Traits.walk(288 if "swift" in talents else 240)
+
+func dash_capacity() -> int:
+	return 0 if deal=="legs" else Traits.capacity(2 if "stride" in talents else 1)
+
+func speed_bonus() -> float:
+	return 0.12*rank("haste")+(0.20 if "wrist" in talents else 0.0)
+
+func damage_factor() -> float:
+	return Traits.factor(1.0+rank("sharp")*0.15+float(deal=="life"))
+
 func base() -> float:
 	return (20+2*(level-1))*(1+rank("sharp")*0.15+float(deal=="life"))
 
@@ -108,9 +127,13 @@ func advance(delta: float) -> void:
 			legs_time -= 2
 			add_shield(4)
 
-func regenerate(hp: int) -> int:
-	if heal_cd>0.00001 or not rank("siphon"):
+func regenerate(hp: int, accept_full := false) -> int:
+	if heal_cd>0.00001 or not rank("siphon") or heals_left==0:
 		return hp
+	if heals_left>0:
+		if hp>=max_hp() and not accept_full and ("生生不息" not in combos or shield>=Traits.MAX_SHIELD):
+			return hp
+		heals_left -= 1
 	heal_cd = 2
 	var result := hp+rank("siphon")*2
 	if result>max_hp() and "生生不息" in combos:

@@ -59,6 +59,7 @@ func gate_positions() -> void:
 func snapshots() -> void:
 	for key in Abacus.MODELS:
 		var g := Journey.new(423,4)
+		g.route_version = g.Route.LEGACY
 		g.prepare(1,true,false)
 		verify(g.choose_model(key) and g.redraw() and g.build.model==key,"redraw keeps choice")
 		verify(g.take_opening() and not g.choose_model("bloom") and g.depart(false,""),"lock before travel")
@@ -71,6 +72,7 @@ func snapshots() -> void:
 		saved.erase("cleared_at")
 		verify(next.restore(saved) and next.build.model=="plain" and not next.cleared_at.is_finite(),"read original checkpoint")
 	var g := Journey.new(423,4)
+	g.route_version = g.Route.LEGACY
 	g.prepare(1,true,false)
 	g.choose_model("double")
 	g.opening = {"grade":2,"items":["split","echo"]}
@@ -167,17 +169,18 @@ func scene() -> void:
 func live() -> void:
 	await scene()
 	var g = room.game
+	g.route_version = g.Route.LEGACY
 	g.seed_id = 423
 	g.opening = {"grade":3,"items":["sharp","pierce","guard"]}
-	room.launch()
 	await ticks(17)
 	for button in room.hud.actions:
 		if "散花" in button.text:
 			button.pressed.emit()
 			break
 	await ticks(17)
-	verify(g.build.model=="bloom" and room.book.saved.stats.model=="bloom","pick model in UI")
+	verify(g.build.model=="bloom" and g.phase=="home" and room.book.saved.is_empty(),"pick model before draw")
 	await picture("models")
+	room.draw_weapon()
 	g.take_opening()
 	g.depart(false,"")
 	g.enter("11")
@@ -208,6 +211,9 @@ func live() -> void:
 	await picture("corner-before")
 	Input.action_press("move_right")
 	p.dash_left = 0.1
+	# This fixture jumps to a cleared checkpoint. No reinforcements remain.
+	room.fight.total = room.fight.spawned
+	room.fight.living = 0
 	room.fight.clear_encounter()
 	room.transition()
 	await ticks(18)

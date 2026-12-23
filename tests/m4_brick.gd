@@ -8,17 +8,17 @@ const BrickBook = preload("res://m4/counter.gd")
 
 func records() -> void:
 	var valid := true
-	var purple := 0
+	var blue := 0
 	for i in range(1,601):
 		var plan := Trip.new(i,3)
 		var b = plan.build
 		var roll: Dictionary = plan.opening
 		valid = valid and roll.items.size()==roll.grade and roll.items.all(func(id): return b.eligible(id) and roll.items.count(id)==1)
-		if roll.grade==3:
-			purple += 1
-			valid = valid and roll.items[0] in b.PRIVATE_TRAITS
+		valid = valid and roll.grade<=2
+		if roll.grade==2:
+			blue += 1
 		valid = valid and b.trait_choices(plan.reward_rng).size()==3
-	verify(valid and purple>0,"600 filtered draws and brick-specific purple trait")
+	verify(valid and blue>0,"600 brick draws capped at blue")
 	var g := Trip.new(423,5)
 	g.prepare(1,true,false)
 	verify(g.choose_model("stamp") and g.redraw() and g.build.model=="stamp","choose and redraw")
@@ -205,36 +205,42 @@ func play_brick() -> void:
 	var old = root.get_node("Counter")
 	var before: Dictionary = old.saved.duplicate(true)
 	verify(counter.root!=old.root and not counter.disk,"isolated save path")
-	counter.root = "res://.godot/brick-route-%d/"%int(Time.get_unix_time_from_system()*1000000)
+	# Match the release save volume even when the project lives on a shared drive.
+	counter.root = "user://tests/brick-route-%d/"%int(Time.get_unix_time_from_system()*1000000)
 	if pictures:
 		counter.disk = true
 	change_scene_to_file("res://app/Main.tscn")
 	await scene_changed
 	await ticks(12)
 	await snap("title")
-	click(Vector2(900,595))
+	click(current_scene.begin.get_global_rect().get_center())
 	await scene_changed
 	room = current_scene
 	if pictures:
 		root.focus_exited.disconnect(room._lost_focus)
 	await ticks(18)
-	verify(room.name=="BrickRun" and room.player.brick_equipped,"title entry")
+	await press("镇门")
+	room = current_scene
+	if pictures:
+		root.focus_exited.disconnect(room._lost_focus)
+	await ticks(18)
+	verify(room.name=="BrickRun" and room.player.brick_equipped,"new game opens the shop and switches to brick")
 	await snap("home")
+	room.game.route_version = room.game.Route.LEGACY
 	room.game.seed_id = 423
 	room.game.reward_rng.seed = 418 ^ 0x27f1
-	await press("抽取板砖")
 	var easy := OS.get_cmdline_user_args().has("--easy")
 	if easy:
 		await press("普通")
 	verify(room.game.plain and room.game.easy==easy,"explicit difficulty and blank start")
-	await press("开门收账")
-	await press("镇门")
-	verify(room.game.phase=="draw" and room.game.build.model=="stamp","model button")
+	verify(room.game.phase=="home" and room.game.build.model=="stamp" and room.game.model_chosen,"model before optional draw")
 	await snap("pick")
-	await press("带上白板")
-	await press("直接选门")
+	await press("开门收账")
+	verify(room.game.phase=="doors" and room.game.build.rerolls==1 and room.game.build.level==1 and room.game.build.talents.is_empty(),"white start without draw")
 	var g = room.game
 	var manual_releases := 0
+	var combat_max := 0
+	var transition_max := 0
 	for kind in ["coins","trait","style","tea","trait","forge","guard"]:
 		await use_gate(kind)
 		if kind=="tea":
@@ -269,9 +275,14 @@ func play_brick() -> void:
 			await ticks(3)
 			verify(room.weapon.shots==0 and g.build.model=="stamp","retry with same model")
 		var captured := false
-		for tick in 5900:
+		var movement := ["move_right","move_down","move_left","move_up"]
+		for tick in 8000:
 			if g.phase!="fight":
 				break
+			if tick%78==0 and not OS.get_cmdline_user_args().has("--stationary"):
+				var index := floori(tick/78.0)%4
+				Input.action_release(movement[index-1])
+				Input.action_press(movement[index])
 			var target = room.weapon.target()
 			if target and room.weapon.cooldown<=0.00001:
 				var cursor: Vector2 = room.get_canvas_transform()*(target.position+room.player.HAND)
@@ -291,8 +302,15 @@ func play_brick() -> void:
 				await snap("impact")
 			var began := Time.get_ticks_usec()
 			await physics_frame
-			frames.append(Time.get_ticks_usec()-began)
+			var elapsed := Time.get_ticks_usec()-began
+			frames.append(elapsed)
+			if g.phase=="fight":
+				combat_max=maxi(combat_max,elapsed)
+			else:
+				transition_max=maxi(transition_max,elapsed)
 			heap_peak = maxi(heap_peak,int(Performance.get_monitor(Performance.MEMORY_STATIC)))
+		for action in movement:
+			Input.action_release(action)
 		await ticks(17)
 		print("ROOM ",kind," ",g.phase," hp=",g.hp," kills=",g.kills)
 		verify(g.phase!="lost" and g.phase!="fight","complete "+kind)
@@ -316,14 +334,14 @@ func play_brick() -> void:
 			verify(g.build.level==2 and g.build.model=="stamp","forge preserves stamp")
 		if kind!="guard":
 			verify(room.arena.visible and not room.weapon.falls and g.phase=="doors","same-room doors")
-	verify(g.phase=="won" and g.kills==90 and room.weapon.auto_count==0,"manual full route")
+	verify(g.phase=="won" and g.kills==127 and room.weapon.auto_count==0,"manual full route")
 	verify(manual_releases>0 and room.weapon.manual==manual_releases+1 and g.shots==manual_releases,"one cast per release, excluding retry")
 	print("BRICK MOUSE easy=",g.easy," releases=",manual_releases," shots=",g.shots," auto=",room.weapon.auto_count)
 	await snap("won")
 	await press("直接回到当铺")
 	verify(room.game.phase=="home" and counter.saved.is_empty() and old.saved==before,"independent settlement")
 	frames.sort()
-	print("PERF fixed_step_count=",frames.size()," p95_us=",frames[floori(frames.size()*0.95)]," max_us=",frames[-1]," engine_peak=",heap_peak)
+	print("PERF fixed_step_count=",frames.size()," p95_us=",frames[floori(frames.size()*0.95)]," max_us=",frames[-1]," engine_peak=",heap_peak," combat_max_us=",combat_max," transition_max_us=",transition_max)
 	room.pause_screen.back()
 	await scene_changed
 	await ticks(30)

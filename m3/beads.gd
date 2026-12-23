@@ -1,4 +1,4 @@
-extends "res://m2/arsenal.gd"
+extends "res://m3/charm_weapon.gd"
 ## All ornaments read the cast snapshot. No extra hits, RNG draws or projectiles.
 var stamps := []
 

@@ -21,7 +21,7 @@ func key(code: Key) -> void:
 		root.push_input(k,true)
 
 func enter() -> void:
-	click(Vector2(322,354))
+	current_scene.night()
 	await scene_changed
 	room = current_scene
 	await ticks(18)

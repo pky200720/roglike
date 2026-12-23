@@ -9,6 +9,8 @@ var generation := 0
 var blocked := false
 var error := false
 var disk := true
+# A cross-weapon switch carries only the player's choices, never the wallet.
+var pending_home := {}
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -23,6 +25,11 @@ func open():
 	var g = new_journey(randi(),profile.tickets)
 	if saved.is_empty():
 		g.phase = "home"
+		g.plain = true
+		if pending_home:
+			g.choose_model(pending_home.model)
+			g.easy = pending_home.easy
+			pending_home.clear()
 	elif not g.restore(saved):
 		blocked = true
 	return g
@@ -65,6 +72,10 @@ func commit(next: Dictionary, step: Dictionary) -> bool:
 	header.run = FileAccess.get_sha256(dir+"run.json")
 	return write_checked(dir+"complete.json",header)
 
+func can_store(id: String) -> bool:
+	var stats = new_journey(418,0).build
+	return stats.catalog().has(id) and id not in stats.PRIVATE_TRAITS
+
 func load_saved() -> void:
 	var complete := false
 	var best := 0
@@ -97,11 +108,14 @@ func load_saved() -> void:
 			continue
 		if not ["tickets","active","last"].all(func(k): return typeof(account[k]) in [TYPE_INT,TYPE_FLOAT] and account[k]>=0 and int(account[k])==account[k]):
 			continue
-		if account.cabinet!="" and (not Journey.Build.AFFIX.has(account.cabinet) or account.cabinet in Journey.Build.EXCLUSIVE):
+		if account.cabinet!="" and not can_store(account.cabinet):
 			continue
 		if account.active==0:
 			if not r.data.is_empty():
 				continue
+		elif typeof(r.data.get("route_version")) in [TYPE_INT,TYPE_FLOAT] and r.data.route_version>Journey.Route.CURRENT:
+			blocked = true
+			return
 		elif account.active<=account.last or r.data.get("number")!=account.active or r.data.get("tickets")!=account.tickets or not new_journey(418,0).restore(r.data):
 			continue
 		best = int(stamp.generation)
@@ -111,7 +125,8 @@ func load_saved() -> void:
 	blocked = complete and best==0
 
 func store_step(game) -> bool:
-	if blocked or game.number<=profile.last or (profile.active!=game.number and (profile.active!=0 or game.phase!="draw" or game.number!=profile.last+1)):
+	var starting: bool = game.phase=="draw" or (game.plain and game.trail.is_empty() and game.phase in ["redeem","doors"])
+	if blocked or game.number<=profile.last or (profile.active!=game.number and (profile.active!=0 or not starting or game.number!=profile.last+1)):
 		return false
 	var next := profile.duplicate()
 	next.active = game.number

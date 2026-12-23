@@ -59,9 +59,9 @@ func run() -> void:
 	await ticks(3)
 	var nodes := get_node_count()
 	var listeners := root.focus_exited.get_connections().size()
-	click_at(Vector2(310,415))
+	current_scene.battle()
 	await ticks(6)
-	expect(current_scene.name=="Battle","M1 title button opens combat")
+	expect(current_scene.name=="Battle","open standalone combat")
 	var room = current_scene
 	var player = room.player
 	var f = room.fight
@@ -160,27 +160,22 @@ func run() -> void:
 
 func controller_round() -> void:
 	# Only touch the action map. Let the player, weapon, collisions and waves run.
-	# The new storefront sits just above the former five-wave entry.
+	# No saved run. The disabled Continue button is skipped by focus navigation.
 	joy_press(JOY_BUTTON_DPAD_DOWN)
 	await ticks(3)
-	expect(root.gui_get_focus_owner().text=="五波开铺","D-pad reaches M2 from storefront")
+	expect(root.gui_get_focus_owner().text=="设置","D-pad skips disabled continue")
 	joy_press(JOY_BUTTON_DPAD_DOWN)
 	await ticks(3)
-	for code in [JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_UP]:
-		for down in [true,false]:
-			var button := InputEventJoypadButton.new()
-			button.button_index = code
-			button.pressed = down
-			Input.parse_input_event(button)
-			Input.flush_buffered_events()
-			await ticks(5)
-		if code==JOY_BUTTON_DPAD_DOWN:
-			expect(root.gui_get_focus_owner().text=="木桩练习","D-pad selects practice")
+	expect(root.gui_get_focus_owner().text=="退出","D-pad reaches exit")
+	joy_press(JOY_BUTTON_DPAD_UP)
+	await ticks(3)
 	joy_press(JOY_BUTTON_A)
 	await ticks(6)
-	expect(current_scene.name=="Battle","controller confirms on title")
-	if current_scene.name!="Battle":
-		return
+	expect(current_scene.options.visible,"controller opens settings from title")
+	current_scene.options.close()
+	current_scene.battle()
+	await scene_changed
+	await ticks(6)
 	var room = current_scene
 	var f = room.fight
 	var player = room.player

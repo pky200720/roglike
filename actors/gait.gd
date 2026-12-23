@@ -48,7 +48,7 @@ func legs(canvas: CanvasItem, hip: Vector2, face: float, cloth: Color, boot: Col
 		var knee := thigh.lerp(ankle,0.49)
 		knee.x += face*clampf(5.5-(ankle.y-thigh.y)*0.17,1,6)
 		canvas.draw_line(thigh,knee,cloth,8.0)
-		canvas.draw_circle(knee,3.9,cloth)
+		preload("res://ui/paper.gd").dot(canvas,knee,3.9,cloth)
 		canvas.draw_line(knee,ankle,boot,6.5)
 		var toe: Vector2 = ankle+Vector2(face*6,1)
 		canvas.draw_line(ankle-Vector2(face*2,0),toe,boot,5.6)

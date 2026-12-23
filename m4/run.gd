@@ -47,7 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("recall"):
 			cancel_swing()
 			return
-		if event.is_action_pressed("dash") and game.build.deal!="legs":
+		if event.is_action_pressed("dash") and game.build.deal!="legs" and player.can_dash():
 			cancel_swing()
 	super._unhandled_input(event)
 

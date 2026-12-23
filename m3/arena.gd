@@ -226,6 +226,11 @@ func entrance(index: int, occupied: Array, screen: Rect2, stationary := false) -
 	var safe := screen.grow(96)
 	var best := Vector2.INF
 	var best_score := -INF
+	# Candidate scoring should not reread a node property for every pair.
+	var positions := PackedVector2Array()
+	positions.resize(occupied.size())
+	for i in occupied.size():
+		positions[i] = occupied[i].position
 	for i in 40:
 		var slot := (5+index*13+i*17)%40
 		var along := (slot%10+0.5)/10.0
@@ -239,13 +244,15 @@ func entrance(index: int, occupied: Array, screen: Rect2, stationary := false) -
 			continue
 		if stationary and (p.distance_to(field.get_center())>710 or not clear_line(p,field.get_center(),20)):
 			continue
-		var score := 210.0
-		for foe in occupied:
-			score = minf(score,p.distance_to(foe.position))
+		var score := 210.0*210.0
+		for pos in positions:
+			score = minf(score,p.distance_squared_to(pos))
+			if score<=best_score:
+				break
 		if score>best_score:
 			best_score = score
 			best = p
-			if score>=210:
+			if score>=210.0*210.0:
 				break
 	return best
 
@@ -260,7 +267,7 @@ func _draw() -> void:
 		for x in range(-64*(row%2),int(field.end.x),128):
 			var slab := field.intersection(Rect2(x,y,128,64)).grow(-1)
 			draw_rect(slab,base.darkened(0.025*((row*7+x/64)%5)))
-			draw_line(slab.position+Vector2(4,2),slab.position+Vector2(slab.size.x-4,2),Color("cce9d512"),2)
+			draw_rect(Rect2(slab.position+Vector2(4,1),Vector2(slab.size.x-8,2)),Color("cce9d512"))
 		row += 1
 	for r in [9,16,38]:
 		draw_rect(field.grow(-r),Color(accent,0.48 if r!=38 else 0.22),false,2)

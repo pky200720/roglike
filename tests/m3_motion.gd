@@ -29,10 +29,8 @@ func run() -> void:
 	var room = current_scene
 	var game = room.game
 	game.seed_id = 423
-	game.opening = {"grade":0,"items":[]}
+	room.choose_weapon("plain")
 	room.launch()
-	game.take_opening()
-	game.depart(false,"")
 	game.graph["11"].layout = "court"
 	game.enter("11")
 	room.transition()
@@ -42,7 +40,7 @@ func run() -> void:
 	# Simulate replacing one defeated enemy before the next HUD refresh.
 	room.fight.spawned += 1
 	room.hud.update_battle()
-	verify(room.hud.wave.text.contains("敌 5") and room.hud.tip.text.contains("在场 3"),"remaining includes reinforcements")
+	verify(room.hud.wave.text.contains("敌 7") and room.hud.tip.text.contains("在场 3"),"remaining includes reinforcements")
 	room.fight.spawned -= 1
 	room.fight.delay = 99
 	# Stage three real opponents close enough to see their attacks in the same shot.

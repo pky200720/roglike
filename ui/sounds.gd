@@ -3,6 +3,7 @@ extends Node
 var voices: Array[AudioStreamPlayer] = []
 var samples: Dictionary = {}
 var index := 0
+var last_played := {}
 
 func _ready() -> void:
 	for i in 4:
@@ -10,7 +11,11 @@ func _ready() -> void:
 		add_child(speaker)
 		voices.append(speaker)
 
-func play_tone(hz: int) -> void:
+	# Avoid synthesizing PCM on the first kill, hit, dash or heavy impact.
+	for hz in [110,960,690,280,410,155,76,112]:
+		prepare_sample(hz)
+
+func prepare_sample(hz: int) -> void:
 	if not samples.has(hz):
 		var wave := AudioStreamWAV.new()
 		wave.format = AudioStreamWAV.FORMAT_16_BITS
@@ -24,6 +29,13 @@ func play_tone(hz: int) -> void:
 			data.encode_s16(i*2, int(sample * 6500 * exp(-t*40) * minf(1.0,t*700)))
 		wave.data = data
 		samples[hz] = wave
+
+func play_tone(hz: int) -> void:
+	var now := Engine.get_physics_frames()
+	if now-last_played.get(hz,-3)<3:
+		return
+	last_played[hz] = now
+	prepare_sample(hz)
 	if DisplayServer.get_name() == "headless":
 		return
 	voices[index].stream = samples[hz]

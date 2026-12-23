@@ -60,7 +60,7 @@ func update_battle() -> void:
 	var flash: bool = room.clock<3.5 and game.links_note!=""
 	var manual: bool = room.held or not p.stick.is_zero_approx()
 	# A kill and a reinforcement can leave living unchanged on the same tick.
-	var values := [p.hp,build.shield,build.coins,enemy.living,enemy.spawned,cooldown,p.tea,flash,manual,enemy.hint,room.clock<4]
+	var values := [p.hp,build.shield,build.coins,enemy.living,enemy.spawned,cooldown,p.dash_stock,p.tea,flash,manual,enemy.hint,room.clock<4,build.mileage>=180,build.heals_left]
 	if values==previous:
 		return
 	previous = values
@@ -215,7 +215,10 @@ func trait_detail(id: String) -> String:
 func opening_title(grade: int) -> void:
 	line("今夜得了一把  ·  "+B.GRADES[grade]+"品算盘",190,27,TINT[grade])
 
-func opening(tool_name := "算盘", guide := "按住左键射击。只有装入「自作主张」才会自动攻击。") -> void:
+func opening(tool_name := "算盘", guide := "按住左键射击。只有装入「自作主张」才会自动攻击。", equip := Callable()) -> void:
+	var in_shop := equip.is_valid()
+	if not in_shop:
+		equip = game.take_opening
 	var grade: int = game.opening.grade
 	opening_title(grade)
 	var items: Array = game.opening.items
@@ -229,10 +232,11 @@ func opening(tool_name := "算盘", guide := "按住左键射击。只有装入�
 			item(build.catalog()[key][0],Rect2(x-150,245,300,44),23,TINT[grade])
 			item(trait_detail(key),Rect2(x-154,295,308,39),16)
 			if items.size()>1:
-				button("只拆下这一条",Rect2(x-96,352,192,40),select.bind(game.take_opening.bind(key)))
+				button("只拆下这一条",Rect2(x-96,352,192,40),select.bind(equip.bind(key)))
 		if items.size()>1:
 			line("拆下单条装到白板会销毁其余词条",399,15,Paper.GOLD)
-	button("带上"+tool_name+"出门",Rect2(364,452,248,56),select.bind(game.take_opening),true,true)
+	var label := "装备这把"+tool_name if in_shop else "带上"+tool_name+"出门"
+	button(label,Rect2(364,452,248,56),select.bind(equip),true,true)
 	if not game.paid and game.tickets>=2:
 		button("再抽一次    −2 当票",Rect2(654,452,265,56),select.bind(game.redraw))
 	else:

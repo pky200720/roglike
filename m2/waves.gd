@@ -41,8 +41,8 @@ func begin(session) -> void:
 	spawned = 0
 	pending_end = false
 	hint = false
-	player.reset()
 	player.loadout = game.build
+	player.reset()
 	player.hp = game.hp
 	prepare_field()
 	weapon.start(player,foes,game.build)
@@ -60,13 +60,16 @@ func clean() -> void:
 	delay = 0
 	queue_redraw()
 
-func _struck(foe, amount: int, _id: int, direction: Vector2) -> void:
+func hit_source(_id: int) -> String:
+	return ""
+
+func _struck(foe, amount: int, id: int, direction: Vector2) -> void:
 	if stage!=Stage.FIGHT:
 		return
 	game.hits += 1
 	room.last_hit = Vector2i(weapon.cause,foe.number)
 	var lethal: bool = foe.hp==0
-	room.fx.add_mark(foe.position+player.HAND,direction,amount,"break" if lethal else "hit")
+	room.fx.add_mark(foe.position+player.HAND,direction,amount,"break" if lethal else "hit",foe,0,hit_source(id))
 	if lethal:
 		living -= 1
 		game.kills += 1
@@ -84,7 +87,7 @@ func _hurt(amount: int) -> void:
 	if amount>0 and game.first_hurt<0:
 		game.first_hurt = game.time
 	game.damage += amount
-	room.fx.add_mark(player.position+player.HAND,-player.aim,amount,"hurt")
+	room.fx.add_mark(player.position+player.HAND,-player.aim,player.hp_lost,"hurt",player,player.shield_lost)
 
 func collect(all := false) -> void:
 	var radius := 240 if game.build.rank("magnet") else 64
@@ -106,7 +109,7 @@ func _physics_process(delta: float) -> void:
 			if foe.state==foe.State.WINDUP:
 				hint = true
 	collect()
-	if player.hp<=0 or living==0:
+	if player.hp<=0 or encounter_done():
 		if player.hp<=0:
 			game.hp = 0
 			game.phase = "lost"
@@ -123,6 +126,9 @@ func reinforce(delta: float) -> void:
 			delay = 0
 			for i in [1,2]:
 				spawn(LAYOUTS[0][i],false)
+
+func encounter_done() -> bool:
+	return living==0
 
 func clear_encounter() -> void:
 	game.clear_wave(player.hp,0,wave!=2 or safe_for_legs())

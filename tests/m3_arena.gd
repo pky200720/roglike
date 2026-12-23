@@ -11,10 +11,10 @@ func check_weapon() -> void:
 		var third := Shot.new(stats,3,1)
 		stats.prepare_cast(normal,1)
 		stats.prepare_cast(third,3)
-		verify(normal.damage(1)==[20,22,24,26][tier-1] and normal.tint==stats.COLORS[tier-1],"base and tint")
+		verify(normal.damage(1)==[20,25,29,34][tier-1] and normal.tint==stats.COLORS[tier-1],"base and tint")
 		verify(is_equal_approx(stats.interval(),0.5 if tier==1 else 0.4),"tempo")
 		verify(normal.reach==(360.0 if tier<3 else 440.0) and normal.ranks.get("pierce",0)==int(tier>=3),"reach and through")
-		verify(not normal.heavy and third.heavy==(tier==4) and third.damage(1)==(47 if tier==4 else normal.damage(1)),"purple pulse")
+		verify(not normal.heavy and third.heavy==(tier==4) and third.damage(1)==(61 if tier==4 else normal.damage(1)),"purple pulse")
 		verify(not stats.automatic() and stats.slots.is_empty(),"no innate auto or slots")
 	stats.equip("pierce")
 	var combined := Shot.new(stats,1,1)
@@ -25,7 +25,7 @@ func check_weapon() -> void:
 	var roles := true
 	for i in 100:
 		var choices := stats.trait_choices(rng)
-		roles = roles and choices.size()==3 and choices[0] in stats.ATTACK and choices[1] in stats.SUPPORT and choices[2] in stats.EXCLUSIVE
+		roles = roles and choices.size()==3 and choices[0] in stats.ATTACK and choices[1] in stats.SUPPORT and choices[2] in stats.PRIVATE_TRAITS
 	verify(roles,"trait roles")
 	stats.slots = {"guard":2,"siphon":2,"seek":1,"magnet":1,"interest":2,"balance":2}
 	var fallback := stats.trait_choices(rng)
@@ -92,7 +92,8 @@ func check_live() -> void:
 	while g.Route.create(g.seed_id)["11"].layout!="chain":
 		g.seed_id += 1
 	g.opening = {"grade":3,"items":["interest","sharp","guard"]}
-	room.launch()
+	room.choose_weapon("plain")
+	room.draw_weapon()
 	await ticks(18)
 	await picture("purple")
 	g.take_opening()

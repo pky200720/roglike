@@ -71,15 +71,22 @@ func _start_wave() -> void:
 		spawn(SPAWNS[wave][i], i>=MELEE[wave])
 	room.hud.update_battle()
 
-func spawn(at: Vector2, ranged: bool):
+func create_foe():
 	var enemy = FOE.instantiate()
+	enemy.struck.connect(_struck)
+	enemy.fire.connect(_shoot)
+	return enemy
+
+func acquire_foe():
+	return create_foe()
+
+func spawn(at: Vector2, ranged: bool):
+	var enemy = acquire_foe()
 	spawned += 1
 	living += 1
 	enemy.setup(player,ranged,spawned,at)
 	enemy.immortal = pressure
 	enemy.name = "Foe%d" % spawned
-	enemy.struck.connect(_struck)
-	enemy.fire.connect(_shoot)
 	foes.add_child(enemy)
 	return enemy
 

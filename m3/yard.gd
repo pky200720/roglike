@@ -3,10 +3,11 @@ extends "res://rooms/night.gd"
 var steps: Array[Vector2] = []
 var home := false
 var depth := 0
+var count := 10
 var elite := false
 var open := false
 var gates := []
-const TINT := {"trait":"75d9c9","coins":"ffca62","forge":"ff9064","pawn":"e9a4e4","market":"eabd82","tea":"91d499","style":"c4a2ff","guard":"ff755c"}
+const TINT := {"charm":"68e9a0","talent":"a9ef7e","trait":"75d9c9","coins":"ffca62","forge":"ff9064","pawn":"e9a4e4","market":"eabd82","tea":"91d499","style":"c4a2ff","guard":"ff755c"}
 
 func center(index: int) -> float:
 	return 640.0+(index-(gates.size()-1)*0.5)*(364 if gates.size()==3 else 510)
@@ -56,8 +57,9 @@ func field_gate(index: int) -> void:
 func display(game, arena) -> void:
 	steps.clear()
 	modulate.a = 1.0
-	home = game.phase=="home"
-	depth = game.trail.size()
+	home = game.phase in ["home","draw","ready","redeem"]
+	depth = game.depth()
+	count = game.room_count()
 	open = game.phase=="doors"
 	gates.clear()
 	if not home:
@@ -67,7 +69,7 @@ func display(game, arena) -> void:
 		steps = arena.gate_row(game.cleared_at,gates.size())
 		modulate.a = 0.0
 		create_tween().tween_property(self,"modulate:a",1.0,0.20)
-	elite = game.place() in game.Route.ELITES or depth==7
+	elite = game.place() in game.Route.ELITES or game.kind()=="guard"
 	queue_redraw()
 
 func _draw() -> void:
@@ -79,8 +81,8 @@ func _draw() -> void:
 		draw_rect(Rect2(80,60,1120,600),Color("c4573623") if elite else Color("23617d14"))
 		for index in gates.size():
 			gate(index)
-		for i in 7:
-			draw_circle(Vector2(565+i*25,641),5,LIGHT if i<depth else INK)
+		for i in count:
+			draw_circle(Vector2(640+(i-(count-1)*0.5)*25,641),5,LIGHT if i<depth else INK)
 		return
 	draw_rect(Rect2(80,60,1120,600),Color("35201ab0"))
 	for i in 19:

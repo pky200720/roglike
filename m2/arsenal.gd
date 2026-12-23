@@ -1,6 +1,9 @@
 extends Node2D
 ## One physics driver owns the cast queue and the two hit lists per projectile.
 const Shot = preload("res://m2/shot.gd")
+const MAX_ACTIVE := 256
+const MAX_QUEUED := 64
+const MAIN_RESERVE := 96
 const FIELD := Rect2(85,65,1110,590)
 signal cast(id: int)
 var player
@@ -39,6 +42,8 @@ var manual := 0
 var auto_count := 0
 var live := false
 var effects := true
+var spark_ready := 0
+var next_cast_floor := 0
 
 func reset_metrics() -> void:
 	emitted = 0
@@ -62,6 +67,9 @@ func start(owner_player, enemies, stats) -> void:
 	player = owner_player
 	targets = enemies
 	build = stats
+	build.mileage = 0.0
+	spark_ready = tick
+	next_cast_floor = tick
 	live = true
 
 func clear() -> void:
@@ -122,10 +130,20 @@ func auto_fire() -> void:
 	lock_id = 0
 
 func try_fire(source, heading: Vector2, by_hand := true) -> bool:
-	if not live or cooldown>0.00001 or heading.is_zero_approx() or not source.active:
+	if not live or cooldown>0.00001 or heading.is_zero_approx() or not source.active or source.hp<=0:
+		return false
+	var batch := Shot.new(build,serial+1,epoch)
+	if arena:
+		build.prepare_cast(batch,shots+1)
+	var repeats: int = batch.angles.size() if batch.repeat_ticks else 0
+	var required: int = batch.angles.size()+repeats
+	if required>16 or balls.size()+queue.size()+required>MAX_ACTIVE or queue.size()+repeats>MAX_QUEUED:
+		denied += 1
 		return false
 	cooldown = build.interval()
 	shots += 1
+	batch.commit(build,shots)
+	next_cast_floor = tick+9
 	serial += 1
 	if by_hand:
 		manual += 1
@@ -133,9 +151,6 @@ func try_fire(source, heading: Vector2, by_hand := true) -> bool:
 		search_after = 0
 	else:
 		auto_count += 1
-	var batch := Shot.new(build,serial,epoch)
-	if arena:
-		build.prepare_cast(batch,shots)
 	var origin: Vector2 = source.position + source.HAND
 	for angle in batch.angles:
 		var dir := heading.normalized().rotated(deg_to_rad(angle))
@@ -152,6 +167,10 @@ func try_fire(source, heading: Vector2, by_hand := true) -> bool:
 	return true
 
 func schedule(batch, delay: int, origin: Vector2, dir: Vector2, kind: String, exclude := 0) -> void:
+	var used := balls.size()+queue.size()
+	if queue.size()>=MAX_QUEUED or used>=MAX_ACTIVE or (kind!="main" and used>=MAX_ACTIVE-MAIN_RESERVE):
+		denied += 1
+		return
 	if batch.epoch!=epoch or not batch.reserve(0 if kind=="main" else 1):
 		denied += 1
 		return
@@ -198,16 +217,23 @@ func _physics_process(delta: float) -> void:
 		spawn_ball(event.b,start,event.d,event.kind,event.skip,true)
 	if count:
 		queue = queue.slice(count)
-	for i in range(balls.size()-1,-1,-1):
-		if not step(balls[i],delta):
-			balls.remove_at(i)
+	if not balls.is_empty():
+		# Targets cannot walk in the middle of this physics callback. Capture
+		# centers once, but still test active on every hit in case a foe died.
+		var enemies: Array = targets.get_children()
+		var centers := PackedVector2Array()
+		for foe in enemies:
+			centers.append(foe.position+player.HAND)
+		for i in range(balls.size()-1,-1,-1):
+			if not step(balls[i],delta,enemies,centers):
+				balls.remove_at(i)
 	for i in range(rings.size()-1,-1,-1):
 		rings[i].age += delta
 		if rings[i].age>=0.20:
 			rings.remove_at(i)
 	queue_redraw()
 
-func step(ball: Dictionary, delta: float) -> bool:
+func step(ball: Dictionary, delta: float, enemies: Array, centers: PackedVector2Array) -> bool:
 	var batch = ball.b
 	ball.age += delta
 	if ball.age>=batch.expiry or batch.epoch!=epoch:
@@ -231,11 +257,14 @@ func step(ball: Dictionary, delta: float) -> bool:
 		ball.back = true
 		return true
 	if not ball.back or batch.ranks.has("refund"):
-		contacts(ball,before)
+		contacts(ball,before,enemies,centers)
 	if arrive:
 		if not batch.returned:
 			batch.returned = true
-			build.add_shield(batch.ranks.get("balance",0))
+			var banked: bool = batch.vault and batch.used
+			build.add_shield(batch.ranks.get("balance",0)+int(banked))
+			if banked and build.shield>=8:
+				cooldown = maxf(maxf(0,(next_cast_floor-tick)/60.0),cooldown-0.12)
 		return false
 	if not ball.back and (ball.distance>=batch.reach-0.001 or (not arena and not FIELD.has_point(ball.p))):
 		ball.back = true
@@ -243,9 +272,14 @@ func step(ball: Dictionary, delta: float) -> bool:
 		return false
 	return true
 
-func contacts(ball: Dictionary, before: Vector2) -> void:
+func contacts(ball: Dictionary, before: Vector2, enemies: Array, centers: PackedVector2Array) -> void:
 	var hits := []
-	for foe in targets.get_children():
+	var radius := before.distance_to(ball.p)+25.001
+	for i in centers.size():
+		var center := centers[i]
+		if before.distance_squared_to(center)>radius*radius:
+			continue
+		var foe = enemies[i]
 		var id: int = foe.number
 		if not foe.active or id==ball.skip:
 			continue
@@ -254,7 +288,6 @@ func contacts(ball: Dictionary, before: Vector2) -> void:
 				continue
 		elif ball.out.has(id):
 			continue
-		var center: Vector2 = foe.position+player.HAND
 		var closest := Geometry2D.get_closest_point_to_segment(center,before,ball.p)
 		if closest.distance_squared_to(center)<=25*25:
 			hits.append(foe)
@@ -288,24 +321,42 @@ func hit(foe, batch, multiplier: float, dir: Vector2) -> void:
 		return
 	hit_serial += 1
 	cause = batch.id
+	if batch.ranks.has("finish") and foe.hp*5<=foe.max_hp*2:
+		multiplier *= 2.0
 	var amount: int = batch.damage(multiplier)
-	damage_total += mini(foe.hp,amount)
+	if amount<=0:
+		return
+	damage_total += mini(foe.hp,maxi(1,amount-foe.armor))
 	foe.receive_bead(amount,hit_serial,dir)
 	if not foe.active and foe.number==tracked:
 		clear_target()
+
+func heal_on_hit() -> void:
+	player.hp = build.regenerate(player.hp)
 
 func main_hit(ball: Dictionary, foe) -> void:
 	var batch = ball.b
 	var first: bool = not batch.used
 	batch.used = true
-	hit(foe,batch,batch.scale,ball.d)
-	player.hp = build.regenerate(player.hp)
+	var direct: float = batch.scale
+	if batch.ranks.has("borer") and ball.out.size()>1:
+		direct *= 1.75
+	if batch.quarry and batch.heavy and ball.get("center",false):
+		direct *= 1.70
+	hit(foe,batch,direct,ball.d)
+	heal_on_hit()
 	if ball.out.size()==1 and batch.ranks.has("split"):
 		for side in [-1,1]:
 			schedule(batch,1,ball.p,ball.d.rotated(0.55*side),"split",foe.number)
 	if not first:
 		return
 	valid_casts += 1
+	if batch.drum:
+		burst(foe.position,0,batch,155,6,1.50,true)
+	if batch.ranks.has("ricochet"):
+		burst(foe.position,foe.number,batch,170,3,0.85,true)
+	if batch.kiln and batch.heavy:
+		build.add_shield(3)
 	if batch.ranks.has("guard"):
 		build.guard_count += 1
 		if build.guard_count>=3:
@@ -329,6 +380,12 @@ func main_hit(ball: Dictionary, foe) -> void:
 		blasts += 1
 		burst(foe.position,foe.number,batch,72,4,0.4)
 
+func dash_burst(at: Vector2, _heading: Vector2) -> void:
+	if not live or tick<spark_ready or "spark" not in build.talents or build.deal=="legs":
+		return
+	spark_ready = tick+30
+	burst(at,0,Shot.new(build,-tick-1,epoch),150,6,1.60,true)
+
 func shield_break() -> void:
 	if not live or "金钟罩" not in build.combos or build.bell_cd>0.00001:
 		return
@@ -337,7 +394,7 @@ func shield_break() -> void:
 	burst(player.position,0,Shot.new(build,-shocks,epoch),120,6,1.0,true)
 
 func burst(at: Vector2, skip: int, batch, radius: int, limit: int, scale: float, special := false) -> void:
-	if effects:
+	if effects and rings.size()<64:
 		rings.append({"at":at+player.HAND,"radius":radius,"age":0.0,"special":special})
 	for foe in targets.get_children():
 		if not foe.active or foe.number==skip or at.distance_squared_to(foe.position)>radius*radius:

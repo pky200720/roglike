@@ -1,11 +1,15 @@
 extends CharacterBody2D
 
 const SPEED := 240.0
+const Attributes = preload("res://actors/attributes.gd")
 const HAND := Vector2(0, -30)
 signal injured(amount: int)
 signal ward_broken
+var attacker
+var walked := 0.0
 var loadout
 var brick_equipped := false
+var weapon_visible := true
 var brick_lift := 0.0
 var bead_color := Color("ffdd91")
 var tea := false
@@ -19,9 +23,17 @@ const DASH_SAFE := 0.12
 const HIT_SAFE := 0.35
 const MAX_HP := 100
 var hp := MAX_HP
+var hp_lost := 0
+var shield_lost := 0
+var shield_cracked := false
+var hurt_left := 0.0
+const HIT_FEEDBACK := 0.5
+@onready var hit_prefs := get_node("/root/Settings")
 var protected_time := 0.0
 var dash_left := 0.0
 var recharge := 0.0
+var dash_stock := 1
+var dash_gap := 0.0
 var dash_direction := Vector2.ZERO
 var dash_requested := false
 var stick := Vector2.ZERO
@@ -48,9 +60,16 @@ func reset() -> void:
 	scarf = Vector2.LEFT
 	interrupt_tea()
 	auto_heading = Vector2.ZERO
+	walked = 0.0
 	hp = MAX_HP
+	hp_lost = 0
+	shield_lost = 0
+	shield_cracked = false
+	hurt_left = 0
 	dash_left = 0
 	recharge = 0
+	dash_stock = loadout.dash_capacity() if loadout else 1
+	dash_gap = 0
 	protected_time = 0
 	dash_requested = false
 	velocity = Vector2.ZERO
@@ -59,31 +78,60 @@ func reset() -> void:
 	stick = Vector2.ZERO
 	queue_redraw()
 
-func hurt(amount: int) -> bool:
+func hurt(amount: int, source = null) -> bool:
 	if not active or amount <= 0 or hp <= 0 or protected_time > 0.00001:
 		return false
+	shield_lost = 0
+	shield_cracked = false
 	if loadout:
 		var before: int = loadout.shield
 		amount = loadout.absorb(amount)
-		if before>0 and loadout.shield==0:
+		shield_lost = before-loadout.shield
+		shield_cracked = before>0 and loadout.shield==0
+		if shield_cracked:
+			attacker = source
 			ward_broken.emit()
-	hp = maxi(0,hp-amount)
+			attacker = null
+	hp_lost = mini(amount,hp)
+	hp -= hp_lost
+	hurt_left = HIT_FEEDBACK
+	queue_redraw()
 	protected_time = maxf(protected_time,HIT_SAFE)
 	injured.emit(amount)
 	return true
 
+func refill_dash(delta: float, capacity: int) -> void:
+	dash_stock = clampi(dash_stock,0,capacity)
+	if capacity==0:
+		dash_left = 0.0
+		return
+	dash_gap = maxf(0,dash_gap-delta)
+	if dash_stock==capacity:
+		recharge = 0.0
+		return
+	recharge = maxf(0,recharge-delta)
+	if recharge<=0.00001:
+		dash_stock += 1
+		recharge = Attributes.refill(DASH_COOLDOWN) if dash_stock<capacity else 0.0
+
+func can_dash() -> bool:
+	return dash_stock>0 and dash_gap<=0.00001 and dash_left<=0.00001 and not benchmark
+
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
-	recharge = maxf(0,recharge-delta)
+	var capacity: int = loadout.dash_capacity() if loadout else 1
+	refill_dash(delta,capacity)
+	var speed: float = loadout.walk_speed() if loadout else SPEED
 	protected_time = maxf(0,protected_time-delta)
+	hurt_left = maxf(0,hurt_left-delta)
 	stick = Vector2.ZERO if benchmark else Input.get_vector("aim_left","aim_right","aim_up","aim_down")
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if loadout:
 		if loadout.deal=="legs":
 			direction = Vector2.ZERO
 			dash_requested = false
-		if not direction.is_zero_approx() or dash_left>0 or (dash_requested and recharge<=0.00001):
+		if not direction.is_zero_approx() or dash_left>0 or (dash_requested and can_dash()):
 			interrupt_tea()
 		else:
 			rest_time += delta
@@ -97,25 +145,33 @@ func _physics_process(delta: float) -> void:
 		aim = auto_heading
 	elif cursor.length_squared() > 1:
 		aim = cursor.normalized()
-	if dash_requested and recharge <= 0.00001 and not benchmark:
+	if dash_requested and can_dash():
 		dash_direction = aim if direction.is_zero_approx() else direction.normalized()
 		dash_left = DASH_TIME
-		protected_time = maxf(protected_time,DASH_SAFE)
-		recharge = DASH_COOLDOWN
+		protected_time = maxf(protected_time,Attributes.protection(DASH_SAFE))
+		if dash_stock==capacity:
+			recharge = Attributes.refill(DASH_COOLDOWN)
+		dash_stock -= 1
+		dash_gap = Attributes.MIN_GAP
 		dashed.emit(position,dash_direction)
 	dash_requested = false
-	velocity = Vector2.ZERO if benchmark else direction * SPEED
+	var walking := dash_left<=0.00001 and not direction.is_zero_approx()
+	velocity = Vector2.ZERO if benchmark else direction * speed
 	if dash_left > 0.00001:
 		var slice := minf(delta,dash_left)
-		velocity = dash_direction * DASH_SPEED * slice / delta
+		velocity = dash_direction * (Attributes.distance(DASH_SPEED*DASH_TIME)/DASH_TIME) * slice / delta
 		dash_left -= slice
 	var before := position
-	move_and_slide()
+	if move_and_slide() and dash_left>0:
+		dash_left = 0.0
+	walked = minf(speed*delta,before.distance_to(position)) if walking and loadout and loadout.deal!="legs" else 0.0
+	if walked>0 and "pace" in loadout.talents:
+		loadout.mileage = minf(180,loadout.mileage+walked)
 	if absf(aim.x) > 0.05:
 		facing = signf(aim.x)
 	kick = maxf(0,kick-delta*5.8)
 	landing = 1.0 if dash_left>0 else maxf(0,landing-delta*6.5)
-	gait.advance(position-before,delta,SPEED,76,0.40)
+	gait.advance(position-before,delta,maxf(speed,1.0),76,0.40)
 	var tail := Vector2(-facing,0.2)
 	if dash_left>0:
 		tail = -dash_direction
@@ -128,6 +184,16 @@ func _draw() -> void:
 	var ink := Color("0b1b20")
 	var silk := Color("f1e5c7")
 	var red := Color("da4e35")
+	if hurt_left>0.2 and hit_prefs.effects:
+		var strength := (hurt_left-0.2)/0.3
+		var tint := Color("ff4b43") if hp_lost else Color("47dcff")
+		var radius := 40.0+17.0*(1-strength)
+		draw_circle(HAND,radius,Color(tint,0.28*strength))
+		draw_arc(HAND,radius,0,TAU,36,Color(tint,strength),5)
+		if strength>0.6:
+			silk = Color.WHITE
+			red = Color.WHITE
+			ink = tint
 	var dashing := dash_left>0
 	var dash := dash_direction if dashing else Vector2.ZERO
 	var swing := gait.swing()
@@ -188,6 +254,11 @@ func _draw() -> void:
 	draw_line(Vector2(-21,-2),Vector2(17,-2),red,3)
 	# A quick wrist snap and spring-back accompany each real cast.
 	draw_set_transform(Vector2.ZERO)
+	if not weapon_visible:
+		var rest := shoulder+Vector2(10*facing,15)
+		draw_line(shoulder,rest,silk,9)
+		draw_circle(rest,4,Color("dbac7e"))
+		return
 	var snap := sin(kick*PI*1.4)*kick
 	if brick_equipped:
 		var raise_by := Vector2(-facing*22,-38)*brick_lift

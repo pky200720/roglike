@@ -22,6 +22,7 @@ func enter_type(g, kind: String) -> bool:
 
 func check_legacy() -> void:
 	var initial := Journey.new(213)
+	initial.route_version = initial.Route.LEGACY
 	initial.prepare(1,false,true)
 	initial.take_opening()
 	initial.depart(false,"")
@@ -45,6 +46,7 @@ func check_legacy() -> void:
 
 func check_upgrades() -> void:
 	var g := Journey.new(518)
+	g.route_version = g.Route.LEGACY
 	g.prepare(1,false,true)
 	g.take_opening()
 	g.depart(false,"")
@@ -61,32 +63,33 @@ func check_upgrades() -> void:
 			verify(copy.restore(older) and copy.phase=="fight" and not copy.forge() and copy.build.level==tier,"0.4.1 unpaid forge")
 		verify(g.clear_wave(100,0,true) and g.build.level==tier and g.build.slots==slots,"no automatic upgrades")
 		if kind=="forge":
-			verify(g.forge() and g.build.level==tier+1 and not g.forge() and g.build.slots==slots,"one quality gain")
+			if tier<3:
+				verify(g.forge() and (tier==1 or g.finish_trial(100,0,true)) and g.build.level==tier+1 and not g.forge() and g.build.slots==slots,"one quality gain")
+			else:
+				verify(not g.forge() and g.forge(false) and g.choose(g.choices[0]),"early blue must refine")
 		elif kind=="trait":
 			verify(g.choose(g.choices[0]) and g.build.level==tier,"only one trait")
 		elif kind=="style":
 			verify(g.select_style("fan") and g.phase=="doors","style ends without forced contract")
-	verify(g.build.level==4 and g.build.slots.size()==1 and g.earned==6,"white to purple over three fights")
+	verify(g.build.level==3 and g.build.slots.size()>=1 and g.earned==6,"seven rooms cannot skip the kiln gate")
 	var purple := Journey.new(518)
+	purple.route_version = purple.Route.LEGACY
 	purple.prepare(1,false,false)
 	purple.opening = {"grade":3,"items":["interest","guard","magnet"]}
 	purple.take_opening()
 	purple.depart(false,"")
 	verify(purple.graph.values().all(func(n):return n.kind!="forge"),"no capped forge")
 	verify(enter_type(purple,"coins") and purple.income()==20 and purple.clear_wave(100,0,true) and purple.build.coins==20,"magnet extra cash once")
-	profile("three upgrades and legacy forge")
+	profile("two upgrades and legacy refinement")
 
 func check_smith_and_pawn() -> void:
 	var g := Journey.new(424)
+	g.route_version = g.Route.LEGACY
 	g.prepare(2,false,true)
 	g.take_opening()
 	g.depart(false,"")
 	for tier in range(1,5):
-		g.build.level = tier
-		var counts := [0,0,0]
-		for roll in 100:
-			counts[1-g.forge_delta(roll)] += 1
-		verify(counts==[[85,15,0],[70,20,10],[55,25,20],[0,100,0]][tier-1],"exact forge odds")
+		verify(g.Smith.offer(tier,1,4)==["green","elite","",""][tier-1],"early forge options")
 	g.build.level=2
 	g.build.equip("seek")
 	g.build.equip("haste")
@@ -100,23 +103,24 @@ func check_smith_and_pawn() -> void:
 	g.clear_wave(98,0,true)
 	var checkpoint := g.snapshot()
 	var copy := Journey.new()
-	verify(copy.restore(checkpoint) and copy.forge(false) and copy.build.level==2 and not copy.forge(),"skip one forge")
-	verify(g.forge() and copy.restore(checkpoint) and copy.forge() and copy.snapshot()==g.snapshot(),"one stable roll per door")
+	verify(copy.restore(checkpoint) and copy.forge(false) and copy.choose("haste") and copy.build.level==2 and copy.build.rank("haste")==3 and not copy.forge(),"refine once")
+	verify(g.forge() and copy.restore(g.snapshot()) and copy.trial=="elite" and g.finish_trial(98,0,true) and g.build.slots==traits,"elite preserves traits")
 	verify(enter_type(g,"pawn") and g.phase=="contract" and g.tickets==2 and g.contracts==["legs","life"],"independent pawn")
 	verify(g.offer("legs") and g.sign(false) and g.phase=="contract" and g.build.deal=="","cancel signing")
 	verify(copy.restore(g.snapshot()) and copy.offer("") and copy.phase=="doors" and copy.tickets==2,"decline on resume")
 	verify(g.offer("life") and g.sign(true) and g.hp==50 and g.phase=="doors" and g.tickets==2,"life deal without clearing a fight")
 	enter_type(g,"forge")
 	g.clear_wave(40,0,true)
-	verify(g.forge() and g.build.level==2 and g.build.automatic() and g.build.slots==traits and g.build.combos==combined,"demotion retains ranks, automatic and combinations")
+	traits.haste = 3
+	verify(not g.forge() and g.forge(false) and g.choose("haste") and g.build.level==3 and g.build.automatic() and g.build.slots==traits and g.build.combos==combined,"refine retains automatic and combinations")
 	verify(g.build.deal=="life" and g.hp==40 and g.earned==3,"no lost contract or duplicate payout")
 	var old := checkpoint.duplicate(true)
 	for node in old.graph.values():
 		if node.kind=="pawn":
 			node.kind = "coins"
 			node.place = "巡夜队"
-	verify(copy.restore(old) and copy.forge(false) and enter_type(copy,"pawn"),"add pawn to old map")
-	profile("odds, signed and declined pawn, save restoration")
+	verify(copy.restore(old) and copy.forge(false) and copy.choose("haste") and enter_type(copy,"pawn"),"add pawn to old map")
+	profile("refinement, signed and declined pawn, save restoration")
 
 func run() -> void:
 	var file := "res://.godot/m3-test-dir.txt"
@@ -132,7 +136,7 @@ func run() -> void:
 	var bad := 0
 	var triples := 0
 	for seed_id in 1000:
-		var map := Route.create(seed_id)
+		var map := Route.create_legacy(seed_id)
 		for layer in range(6):
 			var from := "00" if layer==0 else str(layer)+"1"
 			var rewards := {}
@@ -148,14 +152,16 @@ func run() -> void:
 				bad += 1
 			if layer in [1,3,5] and not rewards.has("forge"):
 				bad += 1
-			if map[from].doors.size()==3:
+			if (layer in [0,3,5])!=rewards.has("talent"):
+				bad += 1
+			if map[from].doors.size()==3 and layer not in [0,3,5]:
 				triples += 1
-		if not Route.valid(map) or map!=Route.create(seed_id):
+		if not Route.valid(map) or map!=Route.create_legacy(seed_id):
 			bad += 1
 	verify(bad==0,"1000 reproducible maps, all nodes reachable both ways")
-	verify(triples>480 and triples<720,"rare third door")
-	print("CHECK three exits ",triples,"/6000; invalid ",bad)
-	var broken := Route.create(9)
+	verify(triples>240 and triples<360,"random third door outside training stops")
+	print("CHECK extra exits ",triples,"/3000; invalid ",bad)
+	var broken := Route.create_legacy(9)
 	broken["31"].doors.clear()
 	verify(not Route.valid(broken),"dead end detected")
 	profile("1000 maps and reverse validation")
@@ -163,16 +169,19 @@ func run() -> void:
 	check_upgrades()
 	check_smith_and_pawn()
 	var white := Journey.new(300)
+	white.route_version = white.Route.LEGACY
 	white.prepare(1,false,true)
 	white.take_opening()
 	for id in ["haste","sharp","echo","guard","siphon","split"]:
 		white.build.equip(id)
 	verify(white.build.level==1 and white.build.slots.size()==6 and not white.forge(),"six traits never advance quality")
 	var stripped = Journey.new(44)
+	stripped.route_version = stripped.Route.LEGACY
 	stripped.prepare(1,false,false)
 	stripped.opening={"grade":2,"items":["seek","echo"]}
 	verify(stripped.take_opening("seek") and stripped.build.automatic() and stripped.build.level==1,"dismantle to plain")
 	var demo := Journey.new(13,3)
+	demo.route_version = demo.Route.LEGACY
 	demo.prepare(1,false,false)
 	demo.opening={"grade":2,"items":["guard","haste"]}
 	demo.take_opening()
@@ -188,6 +197,7 @@ func run() -> void:
 	demo.hp=68
 	verify(demo.buy("heal") and demo.hp==88 and demo.build.coins==0 and not demo.buy("heal"),"heal price")
 	var full := Journey.new(3,3)
+	full.route_version = full.Route.LEGACY
 	full.prepare(1,false,false)
 	full.opening={"grade":1,"items":["seek"]}
 	full.take_opening()
@@ -202,11 +212,13 @@ func run() -> void:
 	book.profile.tickets=7
 	book.profile.cabinet="split"
 	var g = Journey.new(424,7)
+	g.route_version = g.Route.LEGACY
 	g.prepare(1,false,false)
 	verify(book.store_step(g),"first draw")
 	verify(g.redraw() and book.store_step(g),"redraw with fee")
+	var redrawn: Dictionary = g.opening.duplicate(true)
 	g = reopen()
-	verify(g.tickets==5 and g.paid and not g.redraw() and g.opening.items==["balance","haste"],"one paid redraw")
+	verify(g.tickets==5 and g.paid and not g.redraw() and g.opening==redrawn,"one paid redraw")
 	verify(g.take_opening() and book.store_step(g),"ready")
 	var before: Dictionary = g.snapshot()
 	verify(g.depart(true,book.profile.cabinet) and g.tickets==2,"prepare redemption")
@@ -238,14 +250,16 @@ func run() -> void:
 			verify(g.select_style("ledger") and g.phase=="doors" and g.choices.is_empty(),"style only")
 		else:
 			verify(g.phase=="doors" and g.choices.is_empty(),"coins only")
+	if not g.build.rank("haste"):
+		g.build.equip("haste")
 	verify(enter_type(g,"forge") and g.build.level==3 and book.store_step(g),"arrive without upgrading")
 	g = reopen()
 	verify(g.phase=="fight" and not g.forge() and not g.clear_wave(0,0,true) and g.build.level==3,"forge requires a win")
 	verify(g.clear_wave(90,0,true) and not g.clear_wave(90,0,true) and book.store_step(g),"forge pending once")
 	g = reopen()
-	verify(g.phase=="forge" and g.forge() and g.build.level==2 and book.store_step(g),"blue falls to green")
+	verify(g.phase=="forge" and not g.forge() and g.forge(false) and g.choose("haste") and g.build.level==3 and book.store_step(g),"blue refines")
 	g = reopen()
-	verify(g.phase=="doors" and g.build.level==2 and not g.forge() and g.build.rank("split")==1 and g.build.path=="ledger","no repeat or trait loss after demotion")
+	verify(g.phase=="doors" and g.build.level==3 and not g.forge() and g.build.rank("split")==1 and g.build.path=="ledger","no repeat or trait loss after refinement")
 	verify(enter_type(g,"trait"),"continue after forge")
 	g.phase="lost"
 	g.hp=0
@@ -260,6 +274,7 @@ func read_back() -> void:
 	verify(not book.store_step(g),"no double settlement")
 	g = reopen()
 	verify(g.phase=="home" and g.tickets==6 and book.profile.cabinet=="split" and book.profile.last==1,"failure still pays once")
+	g.route_version = g.Route.LEGACY
 	g.prepare(2,false,true)
 	g.phase="draw"
 	verify(book.store_step(g) and g.take_opening() and g.depart(true,book.profile.cabinet) and book.store_step(g),"redeem next run")

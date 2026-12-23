@@ -27,5 +27,8 @@ func _draw() -> void:
 	draw_rect(Rect2(origin+frame.position*factor,frame.size*factor),Color("b1dfd560"),false,1)
 	for foe in room.fight.foes.get_children():
 		if foe.active:
-			draw_circle(origin+foe.position*factor,2.6,Color("eeb4ff") if foe.ranged else Color("ff865e"))
+			preload("res://ui/paper.gd").dot(self,origin+foe.position*factor,2.6,Color("eeb4ff") if foe.ranged else Color("ff865e"))
+	var furnace = room.fight.furnace
+	if furnace:
+		draw_rect(Rect2(origin+furnace.position*factor-Vector2(4,4),Vector2(8,8)),Color("ffbc45") if furnace.active else Color("786961"))
 	draw_circle(origin+room.player.position*factor,3.1,Color("85ffe2"))

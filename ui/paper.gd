@@ -7,6 +7,23 @@ const NIGHT := Color("10252b")
 const RUST := Color("a83927")
 static var regular: SystemFont
 static var brush: SystemFont
+static var disk: GradientTexture2D
+
+# A shared alpha mask lets the compatibility renderer batch small round details.
+static func dot(canvas: CanvasItem, pos: Vector2, radius: float, color: Color) -> void:
+	if disk==null:
+		var ramp := Gradient.new()
+		ramp.offsets = PackedFloat32Array([0.0,0.94,1.0])
+		ramp.colors = PackedColorArray([Color.WHITE,Color.WHITE,Color(1,1,1,0)])
+		disk = GradientTexture2D.new()
+		disk.width = 64
+		disk.height = 64
+		disk.fill = GradientTexture2D.FILL_RADIAL
+		disk.fill_from = Vector2(0.5,0.5)
+		disk.fill_to = Vector2(1,0.5)
+		disk.gradient = ramp
+	var size := Vector2.ONE*radius
+	canvas.draw_texture_rect(disk,Rect2(pos-size,size*2),false,color)
 
 static func font(calligraphy := false) -> SystemFont:
 	if not regular:

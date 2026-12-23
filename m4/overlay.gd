@@ -24,8 +24,3 @@ func update_battle() -> void:
 
 func legs_hint() -> String:
 	return "不能移动、不能闪避，仍可瞄准、蓄力和落砸"
-
-func home() -> void:
-	super.home()
-	line("M4    ·    板砖试武",270,24,Paper.GOLD)
-	line("断巷横拍    /    镇门落砸",306,17,Paper.JADE)
